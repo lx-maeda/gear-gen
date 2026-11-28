@@ -86,9 +86,9 @@ input[type=range]{accent-color:var(--accent);flex:1;min-width:160px}
 .two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
 .stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
-.stage .view-box{display:grid;place-items:center;min-height:280px;overflow:auto;background:
-  repeating-linear-gradient(0deg,transparent 0 calc(var(--mm,3.78px)*10 - 1px),var(--line) calc(var(--mm,3.78px)*10 - 1px) calc(var(--mm,3.78px)*10)),
-  repeating-linear-gradient(90deg,transparent 0 calc(var(--mm,3.78px)*10 - 1px),var(--line) calc(var(--mm,3.78px)*10 - 1px) calc(var(--mm,3.78px)*10));border-radius:8px}
+.stage .view-box{display:grid;place-items:center;min-height:280px;background:var(--bg);border-radius:8px}
+.scale-note{font-size:.8rem;color:var(--muted)}
+.view-box line.mj{stroke:var(--muted);opacity:.45}
 .stage .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.88rem}
 .verdict{border-radius:10px;padding:10px 12px;font-size:.92rem;display:grid;gap:2px}
 .verdict.ok{background:var(--ok-soft)} .verdict.fine{background:var(--warn-soft)} .verdict.ng{background:var(--bad-soft)}
@@ -183,9 +183,8 @@ tfoot td{font-weight:700;border-bottom:0}
         </div>
         <div class="view-box" id="mkView"></div>
         <div class="bar">
-          <label class="check"><input type="checkbox" id="mkReal"> 実物大</label>
           <label class="check"><input type="checkbox" id="mkSim" checked> 刷り上がり予想</label>
-          <button class="chip" type="button" id="mkCalib">実物大を合わせる</button>
+          <span class="scale-note" id="mkScale"></span>
         </div>
         <div class="legend"><span style="color:var(--lost)">■ 細すぎて消える所</span><span style="color:var(--filled)">■ すき間が埋まる所</span><span>(予想するノズルは判定の結果に合わせて自動)</span></div>
         <div class="verdict" id="mkVerdict"></div>
@@ -271,7 +270,7 @@ tfoot td{font-weight:700;border-bottom:0}
           <input type="range" id="dtSize" min="10" max="100" step="1" value="15">
         </div>
         <div class="view-box" id="dtView"></div>
-        <div class="bar"><label class="check"><input type="checkbox" id="dtReal" checked> 実物大</label><button class="chip" type="button" id="dtCalib">実物大を合わせる</button></div>
+        <div class="bar"><span class="scale-note" id="dtScale"></span></div>
       </div>
       <div class="panel">
         <div class="verdict" id="dtVerdict"></div>
@@ -281,21 +280,11 @@ tfoot td{font-weight:700;border-bottom:0}
           <label class="check">厚さ <select id="dtThick"><option value="">おすすめ</option><option value="1">1.0mm</option><option value="1.2">1.2mm</option><option value="1.6">1.6mm</option><option value="2">2.0mm</option><option value="2.5">2.5mm</option><option value="3">3.0mm</option></select></label>
         </div>
         <div class="actions"><button class="btn" type="button" id="dtAdd">注文リストに入れる</button><button class="btn ghost" type="button" id="dtEdit">この形をもとに編集</button></div>
-        <p class="note" style="margin:0">「実物大」は画面に合わせた目安です。ずれるときは「実物大を合わせる」で1円玉に合わせてください。</p>
       </div>
     </div>
   </div>
 </dialog>
 
-<dialog id="calib">
-  <div class="dlg-head"><h2>実物大を合わせる</h2><button class="x" type="button" id="cbClose" aria-label="閉じる">×</button></div>
-  <div class="dlg-body coin">
-    <p style="margin:0">画面に1円玉(直径20mm)を当てて、円がぴったり同じ大きさになるように動かしてください。</p>
-    <svg id="cbCoin" aria-hidden="true"></svg>
-    <input type="range" id="cbRange" min="2" max="9" step="0.01" value="3.78" style="width:min(420px,100%)">
-    <button class="btn" type="button" id="cbOk">これで合わせる</button>
-  </div>
-</dialog>
 
 <div class="toast" id="toast" role="status"></div>
 
@@ -311,10 +300,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("gear-" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem("gear-" + k, JSON.stringify(v)); } catch (e) {} },
 };
-let pxPerMm = store.get("pxmm", 3.78);
 let order = store.get("order", []);
-function setMm() { document.documentElement.style.setProperty("--mm", pxPerMm + "px"); }
-setMm();
 
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1800); }
 
@@ -353,8 +339,16 @@ function drawStage(box, d, D, loop, real, sim) {
     const s0 = GC.simulate(p.g.base, sim);
     extra = `<path d="${GC.toSvgPath(s0.lost, 0.001)}" fill="var(--lost)" fill-rule="evenodd"/><path d="${GC.toSvgPath(s0.filled, 0.001)}" fill="var(--filled)" fill-rule="evenodd"/>`;
   }
-  const size = real ? 2 * R * pxPerMm : Math.min(box.clientWidth || 320, 420);
-  box.innerHTML = gearSvg(p, R, `width="${size}" height="${size}"`).replace("</svg>", extra + "</svg>");
+  const size = Math.min(box.clientWidth || 320, 420);
+  const step = D <= 20 ? 1 : D <= 50 ? 5 : 10, lim = Math.ceil(R / step) * step;
+  let grid = "";
+  for (let v = -lim; v <= lim + 1e-9; v += step) {
+    const major = Math.abs(Math.round(v / step) % (step === 1 ? 5 : 2)) === 0;
+    grid += `<line x1="${v}" y1="${-lim}" x2="${v}" y2="${lim}"/><line x1="${-lim}" y1="${v}" x2="${lim}" y2="${v}"${major ? ' class="mj"' : ""}/>`;
+  }
+  const g = `<g stroke="var(--line)" stroke-width="${R * 0.004}">${grid}</g>`;
+  box.innerHTML = gearSvg(p, R, `width="${size}" height="${size}"`).replace(/(<svg[^>]*>)/, "$1" + g).replace("</svg>", extra + "</svg>");
+  return step;
 }
 
 // ---------- カタログ ----------
@@ -432,14 +426,14 @@ function factsHtml(d, D, t, j) {
 function renderDetail() {
   const d = CATALOG[dt.id], loop = false, j = judge(d.min_d, dt.D);
   $("#dtSizeOut").innerHTML = `${dt.D}<small> mm</small>`;
-  drawStage($("#dtView"), d, dt.D, loop, $("#dtReal").checked, null);
+  const st = drawStage($("#dtView"), d, dt.D, loop, false, null);
+  $("#dtScale").textContent = `方眼1マス = ${st}mm`;
   const v = $("#dtVerdict"); v.className = "verdict " + j.cls; v.innerHTML = verdictHtml(j, dt.D);
   $("#dtFacts").innerHTML = factsHtml(d, dt.D, dt.t, j);
   $("#dtAdd").disabled = !j.nozzle;
 }
 $("#dtSize").addEventListener("input", (e) => { dt.D = +e.target.value; renderDetail(); });
 $("#dtThick").addEventListener("change", (e) => { dt.t = e.target.value ? +e.target.value : null; renderDetail(); });
-$("#dtReal").addEventListener("change", renderDetail);
 $("#dtClose").addEventListener("click", () => $("#detail").close());
 $("#dtAdd").addEventListener("click", () => {
   const d = CATALOG[dt.id], j = judge(d.min_d, dt.D);
@@ -582,8 +576,9 @@ function renderMake(fromNav) {
   $("#mkSize").value = mk.D; $("#mkSizeOut").innerHTML = `${mk.D}<small> mm</small>`;
   const loop = false, j = mkJudge();
   mk.d.__key = "mk" + mk.key;
-  drawStage($("#mkView"), mk.d, mk.D, loop, $("#mkReal").checked, $("#mkSim").checked ? (j && j.nozzle === "0.4" ? "0.4" : "0.2") : null);
+  const st = drawStage($("#mkView"), mk.d, mk.D, loop, false, $("#mkSim").checked ? (j && j.nozzle === "0.4" ? "0.4" : "0.2") : null);
   delete mk.d.__key;
+  $("#mkScale").textContent = `方眼1マス = ${st}mm`;
   const v = $("#mkVerdict");
   if (!j) { v.className = "verdict"; v.innerHTML = "<span>判定しています…</span>"; }
   else { v.className = "verdict " + j.cls; v.innerHTML = verdictHtml(j, mk.D); }
@@ -595,7 +590,7 @@ function renderMake(fromNav) {
 $("#mkBase").innerHTML = `<option value="">(自分の形)</option>` + catIds.map((id) => `<option value="${id}">${id}</option>`).join("");
 $("#mkBase").addEventListener("change", (e) => { if (!e.target.value) return; loadDesign(CATALOG[e.target.value], e.target.value); changed(false, true); });
 $("#mkSize").addEventListener("input", (e) => { mk.D = +e.target.value; mk.ok = null; renderMake(false); clearTimeout(judgeTimer); judgeTimer = setTimeout(runJudge, 400); });
-for (const id of ["#mkReal", "#mkSim"]) $(id).addEventListener("change", () => renderMake(false));
+for (const id of ["#mkSim"]) $(id).addEventListener("change", () => renderMake(false));
 $("#mkThick").addEventListener("change", (e) => { mk.t = e.target.value ? +e.target.value : null; renderMake(false); });
 $("#mkRandomUnused")?.addEventListener("click", () => {
   const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -744,20 +739,6 @@ function makeIdeas(similar) {
 $("#idRandom").addEventListener("click", () => makeIdeas(false));
 $("#idSimilar").addEventListener("click", () => makeIdeas(true));
 
-// ---------- 実物大合わせ ----------
-let calibFor = null;
-function openCalib(after) { calibFor = after; $("#cbRange").value = pxPerMm; drawCoin(); $("#calib").showModal(); }
-function drawCoin() {
-  const v = +$("#cbRange").value, s = 20 * v + 4;
-  $("#cbCoin").setAttribute("width", s); $("#cbCoin").setAttribute("height", s);
-  $("#cbCoin").setAttribute("viewBox", `${-s / 2} ${-s / 2} ${s} ${s}`);
-  $("#cbCoin").innerHTML = `<circle r="${10 * v}" fill="none" stroke="var(--accent)" stroke-width="2"/><line x1="${-10 * v}" x2="${10 * v}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
-}
-$("#cbRange").addEventListener("input", drawCoin);
-$("#cbOk").addEventListener("click", () => { pxPerMm = +$("#cbRange").value; store.set("pxmm", pxPerMm); setMm(); $("#calib").close(); if (calibFor) calibFor(); });
-$("#cbClose").addEventListener("click", () => $("#calib").close());
-$("#dtCalib").addEventListener("click", () => { $("#detail").close(); openCalib(() => { $("#detail").showModal(); $("#dtReal").checked = true; renderDetail(); }); });
-$("#mkCalib").addEventListener("click", () => openCalib(() => { $("#mkReal").checked = true; renderMake(false); }));
 
 // ---------- 注文リスト ----------
 function addOrder(item) {
