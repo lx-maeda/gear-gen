@@ -148,7 +148,7 @@ tfoot td{font-weight:700;border-bottom:0}
   <header class="top">
     <div class="brand">
       <svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="brandGear" fill="var(--brass)" fill-rule="evenodd"/></svg>
-      <div><h1 style="letter-spacing:.12em">GEAR GEN <span class="ver num">v15</span></h1></div>
+      <div><h1 style="letter-spacing:.12em">GEAR GEN <span class="ver num">v16</span></h1></div>
     </div>
     <nav class="tabs" aria-label="ページ">
       <a href="#catalog" data-view="catalog">カタログ</a>
@@ -215,7 +215,7 @@ tfoot td{font-weight:700;border-bottom:0}
         <details>
           <summary>設定を読み込む・書き出す</summary>
           <div style="display:grid;gap:8px;margin-top:8px">
-            <p class="note" style="margin:0">形の設定は文字で書き出せます。メッセージに貼って送れば、同じ形を再現できます。受け取った設定を貼って「読み込む」と、その形を開けます。</p>
+            <p class="note" style="margin:0">形を短い記号で書き出せます。注文文の [ ] の中と同じものです。記号を貼って「読み込む」と、その形を開けます。</p>
             <textarea id="mkCode" rows="4" spellcheck="false"></textarea>
             <div class="actions"><button class="chip" type="button" id="mkExport">今の形を書き出す</button><button class="chip" type="button" id="mkImport">読み込む</button></div>
           </div>
@@ -977,14 +977,13 @@ $("#mkAdd").addEventListener("click", () => {
   const n = $("#mkName").value.match(/^(.*?)(\d+)$/);
   if (n) $("#mkName").value = n[1] + (+n[2] + 1);
 });
-$("#mkExport").addEventListener("click", () => { $("#mkCode").value = JSON.stringify(clean(mk.d)); $("#mkCode").select(); });
+$("#mkExport").addEventListener("click", () => { $("#mkCode").value = shapeCode(clean(mk.d)); $("#mkCode").select(); });
 $("#mkImport").addEventListener("click", () => {
-  const txt = $("#mkCode").value, m = txt.match(/\{[\s\S]*\}/);
+  const txt = $("#mkCode").value.trim(), m = txt.match(/\[([^\]]+)\]/);
   try {
-    const d = JSON.parse(m ? m[0].replace(/""/g, '"') : txt);
-    if (!d.tooth || !d.web) throw new Error();
-    loadDesign(d); changed(false, true); toast("形を読み込みました");
-  } catch (e) { toast("読み込めませんでした。設定の文字をそのまま貼ってください"); }
+    const d = parseShape(m ? m[1] : txt);
+    loadDesign(d); $("#mkBase").value = ""; changed(false, true); toast("形を読み込みました");
+  } catch (e) { toast("読み込めませんでした。[ ] の中の記号をそのまま貼ってください"); }
 });
 
 // ---------- おまかせ(gear_gen の random_design / fit_to_size / mutate と同じ考え方) ----------
@@ -1127,63 +1126,72 @@ function renderOrder() {
   $("#orderQty").textContent = q + "個";
   refreshText();
 }
-// ---------- 注文の文字(読める要約 + 復元用の記号) ----------
-// 形の設定は決まった順の整数の並びにする(種類は番号、小数は1000倍など)
-const KINDS = { tooth: ["trap", "round", "point", "block", "ratchet", "hook", "scallop", "sprocket"],
-  web: ["solid", "spokes", "curve", "s", "taper", "holes", "semi", "petals", "star", "double"],
-  hole: ["none", "round", "square", "hex", "star", "cross"] };
-const DFIELDS = [["tooth.kind", "tooth"], ["tooth.n", 1], ["tooth.depth", 1000], ["tooth.frac", 1000], ["tooth.tip", 1000],
-  ["rim", 1000], ["hub", 1000], ["web", "web"], ["count", 1], ["width", 1000], ["corner", 1000], ["curve", 1000],
-  ["phase", 1000], ["fill", 1000], ["hole", "hole"], ["hole_size", 1000], ["soft", 10000], ["rot", 1]];
-function packDesign(d) { return DFIELDS.map(([k, f]) => typeof f === "string" ? KINDS[f].indexOf(getK(d, k)) : Math.round((getK(d, k) || 0) * f)); }
-function unpackDesign(a) {
-  const d = { tooth: {}, stack: null };
-  DFIELDS.forEach(([k, f], i) => setK(d, k, typeof f === "string" ? KINDS[f][a[i]] : a[i] / f));
+// ---------- 注文の文字(1行1品。オリジナルの形は [ ] の中に短い記号) ----------
+// 記号の例: [r24.129.537.696|135.201|sp7.128.33.875.449.720|o468|94.0]
+//   歯の形+数.高さ.幅.先の幅 | 外側の輪.中心 | 模様+数.線.角の丸み.曲がり.ずらし.大きさ | 穴+大きさ | 角の丸み.回転
+//   小数は1000倍の整数(角の丸みの最後の欄だけ10000倍)
+const CODE = {
+  tooth: { trap: "t", round: "r", point: "p", block: "b", ratchet: "c", hook: "h", scallop: "l", sprocket: "k" },
+  web: { solid: "so", spokes: "sp", curve: "cu", s: "ss", taper: "ta", holes: "ho", semi: "se", petals: "pe", star: "st", double: "do" },
+  hole: { none: "x", round: "o", square: "q", hex: "h", star: "s", cross: "c" },
+};
+const UNCODE = Object.fromEntries(Object.entries(CODE).map(([k, m]) => [k, Object.fromEntries(Object.entries(m).map(([a, b]) => [b, a]))]));
+const i3 = (x) => Math.round((x || 0) * 1000);
+function shapeCode(d) {
+  const t = d.tooth;
+  return [`${CODE.tooth[t.kind]}${t.n}.${i3(t.depth)}.${i3(t.frac)}.${i3(t.tip)}`, `${i3(d.rim)}.${i3(d.hub)}`,
+    `${CODE.web[d.web]}${d.count || 0}.${i3(d.width)}.${i3(d.corner)}.${i3(d.curve)}.${i3(d.phase)}.${i3(d.fill)}`,
+    `${CODE.hole[d.hole]}${i3(d.hole_size)}`, `${Math.round((d.soft || 0) * 10000)}.${Math.round(d.rot || 0)}`].join("|");
+}
+function parseShape(code) {
+  const [tp, rh, wp, hp, fp] = code.trim().split("|");
+  const num = (str) => str.split(".").map(Number);
+  const m1 = tp.match(/^([a-z])(\d+)\.(.*)$/), m3 = wp.match(/^([a-z]{2})(\d+)\.(.*)$/), m4 = hp.match(/^([a-z])(-?\d+)$/);
+  if (!m1 || !m3 || !m4) throw new Error("形の記号が読めません");
+  const [dep, fr, tip] = num(m1[3]), [rim, hub] = num(rh), [w, cor, cur, ph, fill] = num(m3[3]), [soft, rot] = num(fp || "0.0");
+  const d = { tooth: { kind: UNCODE.tooth[m1[1]], n: +m1[2], depth: dep / 1000, frac: fr / 1000, tip: tip / 1000 },
+    rim: rim / 1000, hub: hub / 1000, web: UNCODE.web[m3[1]], count: +m3[2], width: w / 1000, corner: cor / 1000, curve: cur / 1000,
+    phase: ph / 1000, fill: fill / 1000, hole: UNCODE.hole[m4[1]], hole_size: +m4[2] / 1000, soft: soft / 10000, rot: rot || 0, stack: null };
+  if (!d.tooth.kind || !d.web || !d.hole) throw new Error("形の記号が読めません");
   return d;
 }
-const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-async function squeeze(str, mode) {
-  const ds = new Blob([str]).stream().pipeThrough(new (mode === "c" ? CompressionStream : DecompressionStream)("deflate-raw"));
-  return new Uint8Array(await new Response(ds).arrayBuffer());
-}
-async function encodeOrder() {
-  const payload = { v: 1, c: $("#odColor").selectedIndex, m: $("#odMemo").value.trim(),
-    i: order.map((it) => it.kind === "cat" ? [it.id, it.D, it.t || thick(it.D), it.qty]
-      : [it.name, it.D, it.t || thick(it.D), it.qty, it.nozzle === "0.2" ? 2 : 4, packDesign(it.design)]) };
-  const json = JSON.stringify(payload);
-  try { return "#GG1:" + b64u(await squeeze(json, "c")); }
-  catch (e) { return "#GG0:" + b64u(new TextEncoder().encode(json)); } // 圧縮が使えないブラウザ
-}
-async function decodeOrder(text) {
-  const m = text.match(/#GG([01]):([A-Za-z0-9_-]+)/);
-  if (!m) throw new Error("記号が見つかりません");
-  const bytes = unb64u(m[2]);
-  const json = m[1] === "1" ? new TextDecoder().decode(await squeeze(bytes, "d")) : new TextDecoder().decode(bytes);
-  const p = JSON.parse(json);
-  const items = p.i.map((a) => {
-    if (a.length === 4) {
-      const d = CATALOG[a[0]]; if (!d) throw new Error(a[0] + " はカタログにありません");
-      return { kind: "cat", id: a[0], name: a[0], D: a[1], t: a[2], qty: a[3], nozzle: judge(d.min_d, a[1]).nozzle || "0.2", stack: false };
-    }
-    return { kind: "custom", name: a[0], D: a[1], t: a[2], qty: a[3], nozzle: a[4] === 2 ? "0.2" : "0.4", design: unpackDesign(a[5]), stack: false };
-  });
-  return { items, color: p.c, memo: p.m || "" };
+function orderLine(it) {
+  return `${it.name} ${it.D}mm 厚さ${it.t || thick(it.D)} ×${it.qty}` + (it.kind === "custom" ? ` [${shapeCode(it.design)}]` : "");
 }
 function orderSummary() {
   const lines = ["GEAR GEN 注文"];
-  for (const it of order) lines.push(`${it.name} ${it.D}mm 厚さ${it.t || thick(it.D)} ×${it.qty}${it.kind === "custom" ? "(オリジナル)" : ""}`);
+  for (const it of order) lines.push(orderLine(it));
   lines.push(`合計 ${order.reduce((s, it) => s + it.qty, 0)}個`, "色: " + $("#odColor").value);
   const memo = $("#odMemo").value.trim();
   if (memo) lines.push("メモ: " + memo.replace(/\n/g, " "));
   return lines.join("\n");
 }
-let textToken = 0;
-async function refreshText() {
-  const tk = ++textToken;
-  if (!order.length) { $("#odText").value = ""; return; }
-  const code = await encodeOrder();
-  if (tk === textToken) $("#odText").value = orderSummary() + "\n" + code;
+function refreshText() { $("#odText").value = order.length ? orderSummary() : ""; }
+// 注文の文から、注文リストに戻す
+function decodeOrder(text) {
+  const items = [];
+  let color = null, memo = "";
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const m = line.match(/^(.+?)\s+(\d+(?:\.\d+)?)mm\s+厚さ\s*([\d.]+)\s*[×x]\s*(\d+)(?:\s*\[([^\]]+)\])?/);
+    if (m) {
+      const [, name, D, t, qty, code] = m;
+      if (code) {
+        const d = parseShape(code);
+        const nozzle = !GC.check(d, +D, "0.4").length ? "0.4" : "0.2";
+        items.push({ kind: "custom", name, D: +D, t: +t, qty: +qty, nozzle, design: d, stack: false });
+      } else {
+        const d = CATALOG[name];
+        if (!d) throw new Error(name + " はカタログにありません");
+        items.push({ kind: "cat", id: name, name, D: +D, t: +t, qty: +qty, nozzle: judge(d.min_d, +D).nozzle || "0.2", stack: false });
+      }
+      continue;
+    }
+    if (line.startsWith("色:")) color = line.slice(2).trim();
+    if (line.startsWith("メモ:")) memo = line.slice(3).trim();
+  }
+  if (!items.length) throw new Error("注文の行が見つかりません");
+  return { items, color, memo };
 }
 $("#orderRows").addEventListener("input", (e) => { const i = e.target.dataset.i; if (i != null) { order[i].qty = Math.max(1, +e.target.value || 1); saveOrder(); const keep = document.activeElement === e.target; renderOrderTotalsOnly(); } });
 function renderOrderTotalsOnly() {
@@ -1201,9 +1209,9 @@ $("#odCopy").addEventListener("click", () => {
 });
 $("#odLoad").addEventListener("click", async () => {
   try {
-    const r = await decodeOrder($("#odImport").value);
+    const r = decodeOrder($("#odImport").value);
     order = r.items.map((it, k) => Object.assign(it, { uid: Date.now() + k })); saveOrder();
-    if (r.color >= 0 && r.color < $("#odColor").options.length) $("#odColor").selectedIndex = r.color;
+    if (r.color && [...$("#odColor").options].some((o) => o.value === r.color)) $("#odColor").value = r.color;
     $("#odMemo").value = r.memo; store.set("od", { c: $("#odColor").value, m: r.memo });
     renderOrder(); $("#odImport").value = ""; toast(`${order.length}件を読み込みました`);
   } catch (e) { toast("読み込めませんでした。注文の文をそのまま貼ってください"); }
