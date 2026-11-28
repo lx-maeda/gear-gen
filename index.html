@@ -242,8 +242,6 @@ tfoot td{font-weight:700;border-bottom:0}
         <h3>ご希望</h3>
         <label class="field"><span>色</span>
           <select id="odColor"><option>黒(マット)</option><option>ダークグレー(マット)</option><option>白</option><option>金色</option><option>相談したい</option></select></label>
-        <label class="field"><span>受け取り</span>
-          <select id="odShip"><option>郵送(追跡なし)</option><option>郵送(追跡あり)</option><option>相談したい</option></select></label>
         <label class="field"><span>メモ(時期・用途など)</span><textarea id="odMemo" rows="3" style="font-family:var(--f-body);font-size:.9rem"></textarea></label>
         <ul class="note" style="margin:0;padding-left:1.2em">
           <li>外径10mmから、1個からお受けします。送料は実費をいただきます。</li>
@@ -1145,7 +1143,7 @@ function orderText() {
       it.kind === "custom" ? JSON.stringify(it.design) : ""].map(csvCell).join(","));
   }
   lines.push(`合計,,,${order.reduce((s, it) => s + it.qty, 0)},,`);
-  lines.push("", "色: " + $("#odColor").value, "受け取り: " + $("#odShip").value);
+  lines.push("", "色: " + $("#odColor").value);
   const memo = $("#odMemo").value.trim();
   if (memo) lines.push("メモ: " + memo.replace(/\n/g, " "));
   return lines.join("\n");
@@ -1156,8 +1154,8 @@ function renderOrderTotalsOnly() {
   $("#orderQty").textContent = q + "個"; $("#odText").value = orderText();
 }
 $("#orderRows").addEventListener("click", (e) => { const i = e.target.dataset.del; if (i != null) { order.splice(+i, 1); saveOrder(); renderOrder(); } });
-for (const id of ["#odColor", "#odShip", "#odMemo"]) $(id).addEventListener("input", () => { $("#odText").value = orderText(); store.set("od", { c: $("#odColor").value, s: $("#odShip").value, m: $("#odMemo").value }); });
-(() => { const o = store.get("od", null); if (o) { $("#odColor").value = o.c; $("#odShip").value = o.s; $("#odMemo").value = o.m; } })();
+for (const id of ["#odColor", "#odMemo"]) $(id).addEventListener("input", () => { $("#odText").value = orderText(); store.set("od", { c: $("#odColor").value, m: $("#odMemo").value }); });
+(() => { const o = store.get("od", null); if (o) { $("#odColor").value = o.c; $("#odMemo").value = o.m || ""; } })();
 $("#odCopy").addEventListener("click", () => {
   const t = orderText();
   if (!order.length) { toast("注文リストが空です"); return; }
