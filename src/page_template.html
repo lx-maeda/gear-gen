@@ -41,6 +41,7 @@ header.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-bet
 .brand{display:flex;align-items:center;gap:12px}
 .brand svg{width:40px;height:40px;flex:none}
 .brand h1{font-size:1.55rem;font-weight:800;letter-spacing:.02em}
+.ver{font-family:var(--f-mono);font-size:.8rem;font-weight:400;letter-spacing:0;color:var(--muted);vertical-align:middle}
 .brand p{margin:0;color:var(--muted);font-size:.85rem}
 nav.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
 nav.tabs a{padding:6px 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:500;font-size:.92rem;white-space:nowrap}
@@ -144,7 +145,7 @@ tfoot td{font-weight:700;border-bottom:0}
   <header class="top">
     <div class="brand">
       <svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="brandGear" fill="var(--brass)" fill-rule="evenodd"/></svg>
-      <div><h1 style="letter-spacing:.12em">GEAR GEN</h1></div>
+      <div><h1 style="letter-spacing:.12em">GEAR GEN <span class="ver num">v/*VERSION*/</span></h1></div>
     </div>
     <nav class="tabs" aria-label="ページ">
       <a href="#catalog" data-view="catalog">カタログ</a>
@@ -353,7 +354,7 @@ function drawStage(box, d, D, loop, real, sim) {
 
 // ---------- カタログ ----------
 const groups = [
-  { prefix: "G", title: "模様入り", sub: "通常のノズルなら外径15〜25mmくらいから" },
+  { prefix: "G", title: "カタログ", sub: "どれも外径15mm前後からきれいに作れます" },
 ];
 const catIds = Object.keys(CATALOG).filter((id) => !CATALOG[id].stack && (CATALOG[id].min_d["0.2"] != null || CATALOG[id].min_d["0.4"] != null)); // 二段目つきは当面出さない
 catIds.forEach((id) => (CATALOG[id].__key = id));
