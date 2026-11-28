@@ -417,10 +417,9 @@ function verdictHtml(j, D, nozzleNote) {
   return `<b>外径${D}mmでは模様がつぶれます</b><span>${j.from ? j.from + "mm以上にするか、模様の少ない形を選んでください。" : "このサイズの範囲では作れません。"}</span>`;
 }
 function factsHtml(d, D, t, j) {
-  const tt = t || thick(D), g = GC.grams(d, D, false, tt);
+  const tt = t || thick(D);
   const m = d.min_d || {};
   return `<dt>厚さ</dt><dd class="num">${tt}mm${t ? "" : "(おすすめ)"}${d.stack ? " + 二段目 " + GC.thickness(D)[1] + "mm" : ""}</dd>
-    <dt>重さ</dt><dd class="num">約${g < 1 ? g.toFixed(2) : g.toFixed(1)}g</dd>
     <dt>作れる外径</dt><dd class="num">${m["0.4"] ? Math.max(MIN_D, m["0.4"]) + "mm〜(通常)" : ""}${m["0.4"] && m["0.2"] ? "/" : ""}${m["0.2"] ? Math.max(MIN_D, m["0.2"]) + "mm〜(細ノズル)" : ""}${!m["0.4"] && !m["0.2"] ? (m.done ? "100mmまでの範囲では作れません" : "調べています…") : ""}</dd>`;
 }
 function renderDetail() {
