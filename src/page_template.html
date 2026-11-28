@@ -864,7 +864,7 @@ $("#odMemo").addEventListener("input", () => { refreshText(); store.set("od", { 
 (() => { const o = store.get("od", null); if (o) $("#odMemo").value = o.m || ""; })();
 fillColors();
 // 選べるサイズ(5mm刻み)で書く:10・15mm 50円 / 20・25mm 60円 …
-$("#priceTable").textContent = "1個の値段(送料別):" + PRICES.map(([mx, p]) => `${mx - 9}・${mx - 4}mm ${p}円`).join(" / ") + " / 70mm 相談";
+$("#priceTable").textContent = "1個の値段(送料別):" + PRICES.map(([mx, p]) => `${mx - 9}・${mx - 4}mm ${p}円`).join(" / ") + " / 70mm〜 相談";
 $("#odCopy").addEventListener("click", () => {
   const t = $("#odText").value;
   if (!order.length || !t) { toast("注文リストが空です"); return; }

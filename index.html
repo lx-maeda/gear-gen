@@ -150,7 +150,7 @@ tfoot td{font-weight:700;border-bottom:0}
   <header class="top">
     <div class="brand">
       <svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="brandGear" fill="var(--brass)" fill-rule="evenodd"/></svg>
-      <div><h1 style="letter-spacing:.12em">GEAR GEN <span class="ver num">v19</span></h1></div>
+      <div><h1 style="letter-spacing:.12em">GEAR GEN <span class="ver num">v20</span></h1></div>
     </div>
     <nav class="tabs" aria-label="ページ">
       <a href="#catalog" data-view="catalog">カタログ</a>
@@ -1238,7 +1238,7 @@ $("#odMemo").addEventListener("input", () => { refreshText(); store.set("od", { 
 (() => { const o = store.get("od", null); if (o) $("#odMemo").value = o.m || ""; })();
 fillColors();
 // 選べるサイズ(5mm刻み)で書く:10・15mm 50円 / 20・25mm 60円 …
-$("#priceTable").textContent = "1個の値段(送料別):" + PRICES.map(([mx, p]) => `${mx - 9}・${mx - 4}mm ${p}円`).join(" / ") + " / 70mm 相談";
+$("#priceTable").textContent = "1個の値段(送料別):" + PRICES.map(([mx, p]) => `${mx - 9}・${mx - 4}mm ${p}円`).join(" / ") + " / 70mm〜 相談";
 $("#odCopy").addEventListener("click", () => {
   const t = $("#odText").value;
   if (!order.length || !t) { toast("注文リストが空です"); return; }
