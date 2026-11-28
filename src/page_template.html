@@ -123,6 +123,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 table{border-collapse:collapse;width:100%;font-size:.9rem}
 td .qty{width:4.2em}
 td .chip{white-space:nowrap}
+.price-line{font-weight:700}
 .row-color{margin-top:4px;font-size:.82rem;padding:2px 6px}
 th,td{padding:8px 6px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
@@ -154,7 +155,7 @@ tfoot td{font-weight:700;border-bottom:0}
       <a href="#order" data-view="order">注文リスト<span class="badge num" id="orderCount" hidden>0</span></a>
     </nav>
   </header>
-  <p class="intro">サイズを決めると、そのサイズで作れる形がわかります。気に入った形を注文リストに入れ、最後に「注文内容をコピー」してメッセージに貼ってください。お値段は内容を見てお知らせします。</p>
+  <p class="intro">サイズを決めると、そのサイズで作れる形がわかります。気に入った形を注文リストに入れ、最後に「注文内容をコピー」してメッセージに貼ってください。値段は外径で決まります(送料別)。</p>
 
   <!-- カタログ -->
   <section class="view" id="view-catalog">
@@ -167,6 +168,9 @@ tfoot td{font-weight:700;border-bottom:0}
       <div class="ruler-row">
         <div class="chips" id="sizeChips"></div>
         <span class="note" id="catCount"></span>
+      </div>
+      <div class="ruler-row">
+        <span class="note num" id="priceTable"></span>
       </div>
     </div>
     <div id="catGroups"></div>
@@ -190,6 +194,7 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="verdict" id="mkVerdict" hidden></div>
         <div class="field"><span>名前(注文リストに出ます)</span><input type="text" id="mkName" value="オリジナル1" maxlength="24"></div>
         <div class="actions">
+          <span class="price-line num" id="mkPrice"></span>
           <label class="check">個数 <input type="number" id="mkQty" class="qty" min="1" value="1"></label>
           
           <label class="check">色 <select id="mkColor" class="color-sel"></select></label>
@@ -203,6 +208,7 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="actions">
           <button class="btn" type="button" id="idRandom">おまかせ12案</button>
           <button class="btn ghost" type="button" id="idSimilar">今の形に似た12案</button>
+          <button class="chip" type="button" id="idReset" hidden>案を消す</button>
         </div>
         <p class="note" id="idStatus" style="margin:0"></p>
         <div class="idea-grid" id="idGrid"></div>
@@ -231,7 +237,7 @@ tfoot td{font-weight:700;border-bottom:0}
       <table>
         <thead><tr><th></th><th>形</th><th class="r">個数</th><th></th></tr></thead>
         <tbody id="orderRows"></tbody>
-        <tfoot><tr><td></td><td>合計</td><td class="r num" id="orderQty"></td><td></td></tr></tfoot>
+        <tfoot><tr><td></td><td>合計<br><span class="note">送料は別です</span></td><td class="r num" id="orderQty"></td><td></td></tr></tfoot>
       </table>
     </div>
     <div class="two" style="margin-top:16px">
@@ -248,7 +254,7 @@ tfoot td{font-weight:700;border-bottom:0}
       </div>
       <div class="panel">
         <h3>注文内容を送る</h3>
-        <ol class="how"><li>「注文内容をコピー」を押す</li><li>メッセージに貼って送る</li><li>お値段とお届けの時期をご連絡します</li></ol>
+        <ol class="how"><li>「注文内容をコピー」を押す</li><li>メッセージに貼って送る</li><li>お届けの時期と送料をご連絡します</li></ol>
         <textarea id="odText" rows="8" readonly spellcheck="false"></textarea>
         <div class="actions"><button class="btn" type="button" id="odCopy">注文内容をコピー</button><button class="btn ghost" type="button" id="odClear">リストを空にする</button></div>
         <p class="note" id="odClearAsk" hidden>もう一度押すと空になります</p>
@@ -280,6 +286,7 @@ tfoot td{font-weight:700;border-bottom:0}
       </div>
       <div class="panel">
         <div class="actions">
+          <span class="price-line num" id="dtPrice"></span>
           <label class="check">個数 <input type="number" id="dtQty" class="qty" min="1" value="1"></label>
           
           <label class="check">色 <select id="dtColor" class="color-sel"></select></label>
@@ -316,6 +323,9 @@ let lastColor = store.get("color", "黒");
 function fillColors() {
   for (const el of document.querySelectorAll(".color-sel")) { el.innerHTML = COLORS.map((c) => `<option>${c}</option>`).join(""); el.value = lastColor; }
 }
+const PRICES = [[19, 50], [29, 60], [39, 80], [49, 100], [59, 130], [69, 160]]; // [この外径まで, 1個の値段]
+const priceFor = (D) => { for (const [mx, p] of PRICES) if (D <= mx) return p; return null; }; // 70mm〜は相談
+const yen = (v) => v == null ? "相談" : v.toLocaleString("ja-JP") + "円";
 const MIN_D = 10; // 受ける最小の外径
 // min: {"0.4": n|null, "0.2": n|null}
 function judge(min0, D) {
@@ -403,7 +413,7 @@ function updateCatalog() {
     const ok = judge(CATALOG[card.dataset.id].min_d, catD).cls !== "ng";
     card.hidden = !ok; n += ok;
   }
-  $("#catCount").textContent = n ? `外径${catD}mmで作れる形 ${n}種類` : `外径${catD}mmで作れる形はありません。もう少し大きくしてください`;
+  $("#catCount").textContent = (n ? `1個 ${yen(priceFor(catD))}・` : "") + (n ? `外径${catD}mmで作れる形 ${n}種類` : `外径${catD}mmで作れる形はありません。もう少し大きくしてください`);
   for (const c of document.querySelectorAll("#sizeChips .chip")) c.setAttribute("aria-pressed", String(+c.dataset.v === catD));
   store.set("catD", catD);
 }
@@ -432,6 +442,7 @@ function factsHtml(d, D, t, j) {
   return `<dt>厚さ</dt><dd class="num">${tt}mm${t ? "" : "(おすすめ)"}${d.stack ? " + 二段目 " + GC.thickness(D)[1] + "mm" : ""}</dd>`;
 }
 function renderDetail() {
+  $("#dtPrice").textContent = "1個 " + yen(priceFor(dt.D));
   const d = CATALOG[dt.id], loop = false, j = judge(d.min_d, dt.D);
   $("#dtSizeOut").innerHTML = `${dt.D}<small> mm</small>`;
   const st = drawStage($("#dtView"), d, dt.D, loop, false, null);
@@ -578,6 +589,7 @@ function renderMake(fromNav) {
   const st = drawStage($("#mkView"), mk.d, mk.D, loop, false, $("#mkSim").checked ? (j && j.nozzle === "0.4" ? "0.4" : "0.2") : null);
   delete mk.d.__key;
   $("#mkScale").textContent = `方眼1マス = ${st}mm`;
+  $("#mkPrice").textContent = "1個 " + yen(priceFor(mk.D));
   const v = $("#mkVerdict");
   v.hidden = !j || j.cls !== "ng";
   if (!v.hidden) { v.className = "verdict ng"; v.innerHTML = verdictHtml(j, mk.D); }
@@ -708,6 +720,7 @@ function makeIdeas(similar) {
   const token = ++ideaToken, D = mk.D, onlyStd = false, grid = $("#idGrid");
   const base = clean(mk.d), small = D < 14;
   grid.innerHTML = ""; let found = 0, tries = 0;
+  $("#idReset").hidden = false;
   const st = $("#idStatus");
   for (const b of [$("#idRandom"), $("#idSimilar")]) b.disabled = true;
   const done = () => { for (const b of [$("#idRandom"), $("#idSimilar")]) b.disabled = false; st.textContent = found ? `外径${D}mmで作れる案が${found}個見つかりました(${tries}案を試しました)` : "見つかりませんでした。外径を大きくするか、もう一度試してください"; };
@@ -737,6 +750,10 @@ function makeIdeas(similar) {
   })();
 }
 $("#idRandom").addEventListener("click", () => makeIdeas(false));
+$("#idReset").addEventListener("click", () => {
+  ideaToken++; $("#idGrid").innerHTML = ""; $("#idStatus").textContent = ""; $("#idReset").hidden = true;
+  for (const b of [$("#idRandom"), $("#idSimilar")]) b.disabled = false;
+});
 $("#idSimilar").addEventListener("click", () => makeIdeas(true));
 
 
@@ -748,6 +765,11 @@ function addOrder(item) {
 }
 function saveOrder() { store.set("order", order); }
 function itemDesign(it) { return it.kind === "cat" ? CATALOG[it.id] : it.design; }
+const subText = (it) => { const p = priceFor(it.D); return p == null ? "相談" : yen(p * it.qty); };
+function orderTotal() {
+  const ask = order.some((it) => priceFor(it.D) == null);
+  return yen(order.reduce((s, it) => s + (priceFor(it.D) || 0) * it.qty, 0)) + (ask ? "+相談" : "");
+}
 function renderOrder() {
   const c = $("#orderCount"), n = order.length;
   c.hidden = !n; c.textContent = n;
@@ -756,11 +778,11 @@ function renderOrder() {
   else rows.innerHTML = order.map((it, i) => {
     const p = gearPaths(it.kind === "cat" ? it.id : "o" + it.uid, itemDesign(it), 40, false);
     return `<tr><td>${gearSvg(p, 21.5)}</td><td><b>${it.name}</b><br><span class="note num">${it.D}mm・厚さ${it.t || thick(it.D)}mm${it.kind === "custom" ? "・オリジナル" : ""}</span><br><select class="row-color" data-ci="${i}" aria-label="色">${COLORS.map((c) => `<option ${c === (it.color || "黒") ? "selected" : ""}>${c}</option>`).join("")}</select></td>
-      <td class="r"><input type="number" class="qty num" min="1" value="${it.qty}" data-i="${i}" aria-label="個数"></td>
+      <td class="r"><input type="number" class="qty num" min="1" value="${it.qty}" data-i="${i}" aria-label="個数"><br><span class="note num sub" data-si="${i}">${subText(it)}</span></td>
       <td><button class="chip" type="button" data-del="${i}">削除</button></td></tr>`;
   }).join("");
   const q = order.reduce((s, it) => s + it.qty, 0);
-  $("#orderQty").textContent = q + "個";
+  $("#orderQty").innerHTML = `${q}個<br>${orderTotal()}`;
   refreshText();
 }
 // ---------- 注文の文字(1行1品。オリジナルの形は [ ] の中に短い記号) ----------
@@ -798,7 +820,7 @@ function orderLine(it) {
 function orderSummary() {
   const lines = ["GEAR GEN 注文"];
   for (const it of order) lines.push(orderLine(it));
-  lines.push(`合計 ${order.reduce((s, it) => s + it.qty, 0)}個`);
+  lines.push(`合計 ${order.reduce((s, it) => s + it.qty, 0)}個 ${orderTotal()}(送料別)`);
   const memo = $("#odMemo").value.trim();
   if (memo) lines.push("メモ: " + memo.replace(/\n/g, " "));
   return lines.join("\n");
@@ -834,12 +856,14 @@ $("#orderRows").addEventListener("change", (e) => { const ci = e.target.dataset.
 $("#orderRows").addEventListener("input", (e) => { const i = e.target.dataset.i; if (i != null) { order[i].qty = Math.max(1, +e.target.value || 1); saveOrder(); const keep = document.activeElement === e.target; renderOrderTotalsOnly(); } });
 function renderOrderTotalsOnly() {
   const q = order.reduce((s, it) => s + it.qty, 0);
-  $("#orderQty").textContent = q + "個"; refreshText();
+  $("#orderQty").innerHTML = `${q}個<br>${orderTotal()}`; refreshText();
+  document.querySelectorAll("[data-si]").forEach((el) => (el.textContent = subText(order[el.dataset.si])));
 }
 $("#orderRows").addEventListener("click", (e) => { const i = e.target.dataset.del; if (i != null) { order.splice(+i, 1); saveOrder(); renderOrder(); } });
 $("#odMemo").addEventListener("input", () => { refreshText(); store.set("od", { m: $("#odMemo").value }); });
 (() => { const o = store.get("od", null); if (o) $("#odMemo").value = o.m || ""; })();
 fillColors();
+$("#priceTable").textContent = "1個の値段(送料別):" + PRICES.map(([mx, p], i) => `${i ? PRICES[i - 1][0] + 1 : 10}〜${mx}mm ${p}円`).join(" / ") + " / 70mm〜 相談";
 $("#odCopy").addEventListener("click", () => {
   const t = $("#odText").value;
   if (!order.length || !t) { toast("注文リストが空です"); return; }
