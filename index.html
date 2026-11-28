@@ -148,7 +148,7 @@ tfoot td{font-weight:700;border-bottom:0}
   <header class="top">
     <div class="brand">
       <svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="brandGear" fill="var(--brass)" fill-rule="evenodd"/></svg>
-      <div><h1 style="letter-spacing:.12em">GEAR GEN <span class="ver num">v14</span></h1></div>
+      <div><h1 style="letter-spacing:.12em">GEAR GEN <span class="ver num">v15</span></h1></div>
     </div>
     <nav class="tabs" aria-label="ページ">
       <a href="#catalog" data-view="catalog">カタログ</a>
@@ -164,7 +164,7 @@ tfoot td{font-weight:700;border-bottom:0}
       <div class="ruler-row">
         <label for="catSize">作りたい外径</label>
         <output class="size-out" id="catSizeOut" for="catSize">15<small> mm</small></output>
-        <input type="range" id="catSize" min="10" max="100" step="1" value="15">
+        <input type="range" id="catSize" min="10" max="70" step="5" value="15">
       </div>
       <div class="ruler-row">
         <div class="chips" id="sizeChips"></div>
@@ -181,7 +181,7 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="bar">
           <label for="mkSize"><b>外径</b></label>
           <output class="size-out num" id="mkSizeOut" for="mkSize">20<small> mm</small></output>
-          <input type="range" id="mkSize" min="10" max="100" step="1" value="20">
+          <input type="range" id="mkSize" min="10" max="70" step="5" value="20">
         </div>
         <div class="view-box" id="mkView"></div>
         <div class="bar">
@@ -241,7 +241,8 @@ tfoot td{font-weight:700;border-bottom:0}
           <select id="odColor"><option>黒(マット)</option><option>ダークグレー(マット)</option><option>白</option><option>金色</option><option>相談したい</option></select></label>
         <label class="field"><span>メモ(時期・用途など)</span><textarea id="odMemo" rows="3" style="font-family:var(--f-body);font-size:.9rem"></textarea></label>
         <ul class="note" style="margin:0;padding-left:1.2em">
-          <li>外径10mmから、1個からお受けします。送料は実費をいただきます。</li>
+          <li>外径は10〜70mmを5mm刻みで選べます。ほかのサイズはメモでご相談ください。</li>
+          <li>1個からお受けします。送料は実費をいただきます。</li>
           <li>厚さは選べます(1〜3mm)。おすすめは35mmまで1.6mm、36mm以上2mmです。</li>
           <li>「形をつくる」で作った形は、最初に形の確認をさせてください。</li>
         </ul>
@@ -273,7 +274,7 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="bar">
           <label for="dtSize"><b>外径</b></label>
           <output class="size-out num" id="dtSizeOut" for="dtSize">15<small> mm</small></output>
-          <input type="range" id="dtSize" min="10" max="100" step="1" value="15">
+          <input type="range" id="dtSize" min="10" max="70" step="5" value="15">
         </div>
         <div class="view-box" id="dtView"></div>
         <div class="bar"><span class="scale-note" id="dtScale"></span></div>
@@ -732,7 +733,8 @@ const groups = [
 ];
 const catIds = Object.keys(CATALOG).filter((id) => !CATALOG[id].stack && (CATALOG[id].min_d["0.2"] != null || CATALOG[id].min_d["0.4"] != null)); // 二段目つきは当面出さない
 catIds.forEach((id) => (CATALOG[id].__key = id));
-let catD = Math.max(10, store.get("catD", 15));
+const snap5 = (v) => Math.min(70, Math.max(10, Math.round(v / 5) * 5)); // 外径は5mm刻み
+let catD = snap5(store.get("catD", 15));
 
 function buildCatalog() {
   const host = $("#catGroups");
@@ -770,7 +772,7 @@ function updateCatalog() {
   for (const c of document.querySelectorAll("#sizeChips .chip")) c.setAttribute("aria-pressed", String(+c.dataset.v === catD));
   store.set("catD", catD);
 }
-$("#sizeChips").innerHTML = [10, 12, 15, 18, 20, 25, 35, 50].map((v) => `<button type="button" class="chip num" data-v="${v}">${v}mm</button>`).join("");
+$("#sizeChips").innerHTML = [10, 15, 20, 25, 30, 40, 50, 70].map((v) => `<button type="button" class="chip num" data-v="${v}">${v}mm</button>`).join("");
 $("#sizeChips").addEventListener("click", (e) => { const v = e.target.dataset.v; if (v) { catD = +v; updateCatalog(); } });
 $("#catSize").addEventListener("input", (e) => { catD = +e.target.value; updateCatalog(); });
 
@@ -778,8 +780,9 @@ $("#catSize").addEventListener("input", (e) => { catD = +e.target.value; updateC
 let dt = { id: null, D: 15 };
 function openDetail(id) {
   const d = CATALOG[id], lo = minFor(d.min_d);
-  dt = { id, D: Math.max(catD, lo) };
-  $("#dtSize").min = lo;
+  const lo5 = Math.ceil(lo / 5) * 5;
+  dt = { id, D: Math.max(catD, lo5) };
+  $("#dtSize").min = lo5;
   $("#dtTitle").textContent = id;
   $("#dtSize").value = dt.D; $("#dtQty").value = 1; dt.t = null; $("#dtThick").value = "";
   $("#detail").showModal();
@@ -839,7 +842,7 @@ const SLIDERS = [
 const getK = (o, k) => k.split(".").reduce((a, b) => (a == null ? a : a[b]), o);
 function setK(o, k, v) { const ks = k.split("."); let a = o; for (let i = 0; i < ks.length - 1; i++) a = a[ks[i]]; a[ks[ks.length - 1]] = v; }
 
-let mk = { d: null, key: 0, D: Math.max(10, store.get("mkD", 20)), min: null, t: null };
+let mk = { d: null, key: 0, D: snap5(store.get("mkD", 20)), min: null, t: null };
 function clean(d) {
   const c = JSON.parse(JSON.stringify(d));
   delete c.min_d; delete c.min_s; delete c.__key;
@@ -919,7 +922,7 @@ function runJudge() {
     setTimeout(() => {
       if (token !== judgeToken) return;
       const m = {};
-      for (const nz of ["0.4", "0.2"]) m[nz] = GC.minSize(d, nz, GC.SIZES.filter((x) => x >= MIN_D));
+      for (const nz of ["0.4", "0.2"]) m[nz] = GC.minSize(d, nz, [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70]);
       if (token !== judgeToken) return;
       m.done = true; mk.min = m; renderMake(false);
     }, 30);
