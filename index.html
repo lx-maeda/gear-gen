@@ -811,7 +811,7 @@ $("#dtEdit").addEventListener("click", () => { $("#detail").close(); loadDesign(
 
 // ---------- 形をつくる ----------
 const OPTS = {
-  tooth: [["trap", "台形"], ["round", "丸"], ["point", "とがり"], ["block", "四角"], ["ratchet", "のこぎり"], ["hook", "がんぎ車"], ["scallop", "こぶ"], ["sprocket", "スプロケット"]],
+  tooth: [["trap", "台形"], ["round", "丸"], ["point", "とがり"], ["block", "四角"], ["ratchet", "のこぎり"], ["hook", "がんぎ車"]],
   web: [["solid", "なし(板)"], ["spokes", "スポーク"], ["curve", "カーブ"], ["s", "S字"], ["taper", "先細り"], ["holes", "丸穴"], ["semi", "半円の窓"], ["petals", "花びら"], ["star", "星"], ["double", "二重の輪"]],
   hole: [["none", "なし"], ["round", "丸"], ["square", "四角"], ["hex", "六角"], ["star", "星"], ["cross", "十字"]],
   stack: [["", "なし"], ["trap", "台形"], ["round", "丸"], ["block", "四角"]],
@@ -861,7 +861,9 @@ function buildControls() {
       const [key, label] = it, id = `mk-${gi}-${ii}`;
       const lab = document.createElement("label"); lab.className = "field";
       if (typeof it[2] === "string") {
-        const opts = OPTS[it[2].split(":")[1]];
+        let opts = OPTS[it[2].split(":")[1]];
+        // カタログの形に、選択肢から外した歯(こぶ・スプロケット)が使われているときは、その形のときだけ出す
+        if (key === "tooth.kind" && !opts.some(([v]) => v === d.tooth.kind)) opts = opts.concat([[d.tooth.kind, { scallop: "こぶ", sprocket: "スプロケット" }[d.tooth.kind] || d.tooth.kind]]);
         const cur = key === "stack.kind" ? (d.stack ? d.stack.kind : "") : getK(d, key);
         lab.innerHTML = `<span>${label}</span><select id="${id}">${opts.map(([v, n]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${n}</option>`).join("")}</select>`;
         lab.querySelector("select").addEventListener("change", (e) => {
@@ -986,10 +988,10 @@ const rnd = (a, b) => a + Math.random() * (b - a), irnd = (a, b) => Math.floor(r
 const choose = (a) => a[Math.floor(Math.random() * a.length)];
 function pickW(w) { const ks = Object.keys(w), tot = ks.reduce((s, k) => s + w[k], 0); let r = Math.random() * tot; for (const k of ks) { r -= w[k]; if (r <= 0) return k; } return ks[0]; }
 const W = {
-  tooth: { trap: 3, round: 3, point: 1, block: 1.5, ratchet: 1, hook: 1, scallop: 1, sprocket: 1.5 },
+  tooth: { trap: 3, round: 3, point: 1, block: 1.5, ratchet: 1, hook: 1 },
   web: { spokes: 4, curve: 2, s: 1, taper: 1.5, holes: 2, petals: 1.5, star: 1, double: 1.2, semi: 1.3, solid: 0.6 },
   hole: { round: 4, none: 1, square: 1, hex: 1.5, star: 1, cross: 1 },
-  toothS: { trap: 3, round: 3, block: 2, scallop: 1.2, sprocket: 1.2 },
+  toothS: { trap: 3, round: 3, block: 2 },
   webS: { solid: 3, holes: 2.5, spokes: 2, taper: 1, star: 0.8, curve: 0.5 },
   holeS: { round: 4, square: 1, hex: 1.5, star: 1, cross: 1 },
 };
