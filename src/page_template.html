@@ -123,6 +123,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 table{border-collapse:collapse;width:100%;font-size:.9rem}
 td .qty{width:4.2em}
 td .chip{white-space:nowrap}
+.row-color{margin-top:4px;font-size:.82rem;padding:2px 6px}
 th,td{padding:8px 6px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-size:.78rem;color:var(--muted);font-weight:500;letter-spacing:.04em}
@@ -190,6 +191,8 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="field"><span>名前(注文リストに出ます)</span><input type="text" id="mkName" value="オリジナル1" maxlength="24"></div>
         <div class="actions">
           <label class="check">個数 <input type="number" id="mkQty" class="qty" min="1" value="1"></label>
+          
+          <label class="check">色 <select id="mkColor" class="color-sel"></select></label>
           <label class="check">厚さ <select id="mkThick"><option value="">おすすめ</option><option value="1">1.0mm</option><option value="1.2">1.2mm</option><option value="1.6">1.6mm</option><option value="2">2.0mm</option><option value="2.5">2.5mm</option><option value="3">3.0mm</option></select></label>
           <button class="btn" type="button" id="mkAdd">注文リストに入れる</button>
         </div>
@@ -233,12 +236,11 @@ tfoot td{font-weight:700;border-bottom:0}
     </div>
     <div class="two" style="margin-top:16px">
       <div class="panel">
-        <h3>ご希望</h3>
-        <label class="field"><span>色</span>
-          <select id="odColor"><option>黒(マット)</option><option>ダークグレー(マット)</option><option>白</option><option>金色</option><option>相談したい</option></select></label>
-        <label class="field"><span>メモ(時期・用途など)</span><textarea id="odMemo" rows="3" style="font-family:var(--f-body);font-size:.9rem"></textarea></label>
+        <h3>メモ</h3>
+        <label class="field"><span>時期・用途・ご希望など</span><textarea id="odMemo" rows="3" style="font-family:var(--f-body);font-size:.9rem"></textarea></label>
         <ul class="note" style="margin:0;padding-left:1.2em">
           <li>外径は10〜70mmを5mm刻みで選べます。ほかのサイズはメモでご相談ください。</li>
+          <li>色は歯車ごとに選べます。黒とダークグレーはマット(塗装の下地向き)です。</li>
           <li>1個からお受けします。送料は実費をいただきます。</li>
           <li>厚さは選べます(1〜3mm)。おすすめは35mmまで1.6mm、36mm以上2mmです。</li>
           <li>「形をつくる」で作った形は、最初に形の確認をさせてください。</li>
@@ -279,6 +281,8 @@ tfoot td{font-weight:700;border-bottom:0}
       <div class="panel">
         <div class="actions">
           <label class="check">個数 <input type="number" id="dtQty" class="qty" min="1" value="1"></label>
+          
+          <label class="check">色 <select id="dtColor" class="color-sel"></select></label>
           <label class="check">厚さ <select id="dtThick"><option value="">おすすめ</option><option value="1">1.0mm</option><option value="1.2">1.2mm</option><option value="1.6">1.6mm</option><option value="2">2.0mm</option><option value="2.5">2.5mm</option><option value="3">3.0mm</option></select></label>
         </div>
         <div class="actions"><button class="btn" type="button" id="dtAdd">注文リストに入れる</button><button class="btn ghost" type="button" id="dtEdit">この形をもとに編集</button></div>
@@ -307,6 +311,11 @@ let order = store.get("order", []);
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1800); }
 
 // ---------- 値段とルール ----------
+const COLORS = ["黒", "ダークグレー", "白", "金色", "相談"];
+let lastColor = store.get("color", "黒");
+function fillColors() {
+  for (const el of document.querySelectorAll(".color-sel")) { el.innerHTML = COLORS.map((c) => `<option>${c}</option>`).join(""); el.value = lastColor; }
+}
 const MIN_D = 10; // 受ける最小の外径
 // min: {"0.4": n|null, "0.2": n|null}
 function judge(min0, D) {
@@ -410,7 +419,7 @@ function openDetail(id) {
   dt = { id, D: Math.max(catD, lo5) };
   $("#dtSize").min = lo5;
   $("#dtTitle").textContent = id;
-  $("#dtSize").value = dt.D; $("#dtQty").value = 1; dt.t = null; $("#dtThick").value = "";
+  $("#dtSize").value = dt.D; $("#dtQty").value = 1; $("#dtColor").value = lastColor; dt.t = null; $("#dtThick").value = "";
   $("#detail").showModal();
   renderDetail();
 }
@@ -434,7 +443,8 @@ $("#dtThick").addEventListener("change", (e) => { dt.t = e.target.value ? +e.tar
 $("#dtClose").addEventListener("click", () => $("#detail").close());
 $("#dtAdd").addEventListener("click", () => {
   const d = CATALOG[dt.id], j = judge(d.min_d, dt.D);
-  addOrder({ kind: "cat", id: dt.id, name: dt.id, D: dt.D, t: dt.t || thick(dt.D), qty: Math.max(1, +$("#dtQty").value || 1), nozzle: j.nozzle, stack: !!d.stack });
+  lastColor = $("#dtColor").value; store.set("color", lastColor);
+  addOrder({ kind: "cat", id: dt.id, name: dt.id, D: dt.D, color: lastColor, t: dt.t || thick(dt.D), qty: Math.max(1, +$("#dtQty").value || 1), nozzle: j.nozzle, stack: !!d.stack });
   $("#detail").close();
 });
 $("#dtEdit").addEventListener("click", () => { $("#detail").close(); loadDesign(CATALOG[dt.id], dt.id); mk.D = dt.D; location.hash = "make"; renderMake(true); });
@@ -599,7 +609,8 @@ $("#mkRandomUnused")?.addEventListener("click", () => {
 });
 $("#mkAdd").addEventListener("click", () => {
   const j = mkJudge(); if (!j || !j.nozzle) return;
-  addOrder({ kind: "custom", name: $("#mkName").value.trim() || "オリジナル", design: clean(mk.d), D: mk.D, t: mk.t || thick(mk.D), qty: Math.max(1, +$("#mkQty").value || 1), nozzle: j.nozzle, stack: !!mk.d.stack });
+  lastColor = $("#mkColor").value; store.set("color", lastColor);
+  addOrder({ kind: "custom", name: $("#mkName").value.trim() || "オリジナル", design: clean(mk.d), D: mk.D, color: lastColor, t: mk.t || thick(mk.D), qty: Math.max(1, +$("#mkQty").value || 1), nozzle: j.nozzle, stack: !!mk.d.stack });
   const n = $("#mkName").value.match(/^(.*?)(\d+)$/);
   if (n) $("#mkName").value = n[1] + (+n[2] + 1);
 });
@@ -744,7 +755,7 @@ function renderOrder() {
   if (!n) rows.innerHTML = `<tr><td colspan="4" class="empty">まだ何も入っていません。カタログか「形をつくる」から入れてください。</td></tr>`;
   else rows.innerHTML = order.map((it, i) => {
     const p = gearPaths(it.kind === "cat" ? it.id : "o" + it.uid, itemDesign(it), 40, false);
-    return `<tr><td>${gearSvg(p, 21.5)}</td><td><b>${it.name}</b><br><span class="note num">${it.D}mm・厚さ${it.t || thick(it.D)}mm${it.kind === "custom" ? "・オリジナル" : ""}</span></td>
+    return `<tr><td>${gearSvg(p, 21.5)}</td><td><b>${it.name}</b><br><span class="note num">${it.D}mm・厚さ${it.t || thick(it.D)}mm${it.kind === "custom" ? "・オリジナル" : ""}</span><br><select class="row-color" data-ci="${i}" aria-label="色">${COLORS.map((c) => `<option ${c === (it.color || "黒") ? "selected" : ""}>${c}</option>`).join("")}</select></td>
       <td class="r"><input type="number" class="qty num" min="1" value="${it.qty}" data-i="${i}" aria-label="個数"></td>
       <td><button class="chip" type="button" data-del="${i}">削除</button></td></tr>`;
   }).join("");
@@ -782,12 +793,12 @@ function parseShape(code) {
   return d;
 }
 function orderLine(it) {
-  return `${it.name} ${it.D}mm 厚さ${it.t || thick(it.D)} ×${it.qty}` + (it.kind === "custom" ? ` [${shapeCode(it.design)}]` : "");
+  return `${it.name} ${it.D}mm 厚さ${it.t || thick(it.D)} ${it.color || "黒"} ×${it.qty}` + (it.kind === "custom" ? ` [${shapeCode(it.design)}]` : "");
 }
 function orderSummary() {
   const lines = ["GEAR GEN 注文"];
   for (const it of order) lines.push(orderLine(it));
-  lines.push(`合計 ${order.reduce((s, it) => s + it.qty, 0)}個`, "色: " + $("#odColor").value);
+  lines.push(`合計 ${order.reduce((s, it) => s + it.qty, 0)}個`);
   const memo = $("#odMemo").value.trim();
   if (memo) lines.push("メモ: " + memo.replace(/\n/g, " "));
   return lines.join("\n");
@@ -796,37 +807,39 @@ function refreshText() { $("#odText").value = order.length ? orderSummary() : ""
 // 注文の文から、注文リストに戻す
 function decodeOrder(text) {
   const items = [];
-  let color = null, memo = "";
+  let memo = "";
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    const m = line.match(/^(.+?)\s+(\d+(?:\.\d+)?)mm\s+厚さ\s*([\d.]+)\s*[×x]\s*(\d+)(?:\s*\[([^\]]+)\])?/);
+    const m = line.match(/^(.+?)\s+(\d+(?:\.\d+)?)mm\s+厚さ\s*([\d.]+)\s*(?:(\S+?)\s*)?[×x]\s*(\d+)(?:\s*\[([^\]]+)\])?/);
     if (m) {
-      const [, name, D, t, qty, code] = m;
+      const [, name, D, t, col, qty, code] = m;
+      const color = COLORS.includes(col) ? col : (col || "黒");
       if (code) {
         const d = parseShape(code);
         const nozzle = !GC.check(d, +D, "0.4").length ? "0.4" : "0.2";
-        items.push({ kind: "custom", name, D: +D, t: +t, qty: +qty, nozzle, design: d, stack: false });
+        items.push({ kind: "custom", name, D: +D, t: +t, color, qty: +qty, nozzle, design: d, stack: false });
       } else {
         const d = CATALOG[name];
         if (!d) throw new Error(name + " はカタログにありません");
-        items.push({ kind: "cat", id: name, name, D: +D, t: +t, qty: +qty, nozzle: judge(d.min_d, +D).nozzle || "0.2", stack: false });
+        items.push({ kind: "cat", id: name, name, D: +D, t: +t, color, qty: +qty, nozzle: judge(d.min_d, +D).nozzle || "0.2", stack: false });
       }
       continue;
     }
-    if (line.startsWith("色:")) color = line.slice(2).trim();
     if (line.startsWith("メモ:")) memo = line.slice(3).trim();
   }
   if (!items.length) throw new Error("注文の行が見つかりません");
-  return { items, color, memo };
+  return { items, memo };
 }
+$("#orderRows").addEventListener("change", (e) => { const ci = e.target.dataset.ci; if (ci != null) { order[ci].color = e.target.value; saveOrder(); refreshText(); } });
 $("#orderRows").addEventListener("input", (e) => { const i = e.target.dataset.i; if (i != null) { order[i].qty = Math.max(1, +e.target.value || 1); saveOrder(); const keep = document.activeElement === e.target; renderOrderTotalsOnly(); } });
 function renderOrderTotalsOnly() {
   const q = order.reduce((s, it) => s + it.qty, 0);
   $("#orderQty").textContent = q + "個"; refreshText();
 }
 $("#orderRows").addEventListener("click", (e) => { const i = e.target.dataset.del; if (i != null) { order.splice(+i, 1); saveOrder(); renderOrder(); } });
-for (const id of ["#odColor", "#odMemo"]) $(id).addEventListener("input", () => { refreshText(); store.set("od", { c: $("#odColor").value, m: $("#odMemo").value }); });
-(() => { const o = store.get("od", null); if (o) { $("#odColor").value = o.c; $("#odMemo").value = o.m || ""; } })();
+$("#odMemo").addEventListener("input", () => { refreshText(); store.set("od", { m: $("#odMemo").value }); });
+(() => { const o = store.get("od", null); if (o) $("#odMemo").value = o.m || ""; })();
+fillColors();
 $("#odCopy").addEventListener("click", () => {
   const t = $("#odText").value;
   if (!order.length || !t) { toast("注文リストが空です"); return; }
@@ -837,8 +850,7 @@ $("#odLoad").addEventListener("click", async () => {
   try {
     const r = decodeOrder($("#odImport").value);
     order = r.items.map((it, k) => Object.assign(it, { uid: Date.now() + k })); saveOrder();
-    if (r.color && [...$("#odColor").options].some((o) => o.value === r.color)) $("#odColor").value = r.color;
-    $("#odMemo").value = r.memo; store.set("od", { c: $("#odColor").value, m: r.memo });
+    $("#odMemo").value = r.memo; store.set("od", { m: r.memo });
     renderOrder(); $("#odImport").value = ""; toast(`${order.length}件を読み込みました`);
   } catch (e) { toast("読み込めませんでした。注文の文をそのまま貼ってください"); }
 });
