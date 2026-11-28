@@ -195,7 +195,7 @@ tfoot td{font-weight:700;border-bottom:0}
         <dl class="facts" id="mkFacts"></dl>
         <div class="field"><span>名前(注文リストに出ます)</span><input type="text" id="mkName" value="オリジナル1" maxlength="24"></div>
         <div class="actions">
-          <label class="check">個数 <input type="number" id="mkQty" class="qty" min="1" value="10"></label>
+          <label class="check">個数 <input type="number" id="mkQty" class="qty" min="1" value="1"></label>
           <label class="check">厚さ <select id="mkThick"><option value="">おすすめ</option><option value="1">1.0mm</option><option value="1.2">1.2mm</option><option value="1.6">1.6mm</option><option value="2">2.0mm</option><option value="2.5">2.5mm</option><option value="3">3.0mm</option></select></label>
           <button class="btn" type="button" id="mkAdd">注文リストに入れる</button>
         </div>
@@ -280,7 +280,7 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="verdict" id="dtVerdict"></div>
         <dl class="facts" id="dtFacts"></dl>
         <div class="actions">
-          <label class="check">個数 <input type="number" id="dtQty" class="qty" min="1" value="10"></label>
+          <label class="check">個数 <input type="number" id="dtQty" class="qty" min="1" value="1"></label>
           <label class="check">厚さ <select id="dtThick"><option value="">おすすめ</option><option value="1">1.0mm</option><option value="1.2">1.2mm</option><option value="1.6">1.6mm</option><option value="2">2.0mm</option><option value="2.5">2.5mm</option><option value="3">3.0mm</option></select></label>
         </div>
         <div class="actions"><button class="btn" type="button" id="dtAdd">注文リストに入れる</button><button class="btn ghost" type="button" id="dtEdit">この形をもとに編集</button></div>
@@ -788,7 +788,7 @@ let dt = { id: null, D: 15 };
 function openDetail(id) {
   dt = { id, D: catD };
   $("#dtTitle").textContent = id;
-  $("#dtSize").value = dt.D; $("#dtQty").value = 10; dt.t = null; $("#dtThick").value = "";
+  $("#dtSize").value = dt.D; $("#dtQty").value = 1; dt.t = null; $("#dtThick").value = "";
   $("#detail").showModal();
   renderDetail();
 }
