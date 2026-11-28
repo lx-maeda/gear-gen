@@ -2,7 +2,7 @@ import json
 t=open('src/page_template.html').read()
 core=open('src/gearcore.js').read()
 cat={}
-for f in ('src/catalog_G_fine.json','src/catalog_S_fine.json'):
+for f in ('src/catalog_G_fine.json',):
     for k,v in json.load(open(f)).items():
         v.pop('min_s',None); cat[k]=v
 t=t.replace('/*GEARCORE*/',core).replace('/*CATALOG*/',json.dumps(cat,ensure_ascii=False,separators=(',',':')))

@@ -1,7 +1,7 @@
 // カタログの最小外径を1mm刻みに詰める(gear_gen の値より小さくなる所だけ、JS の判定でOKなら採用)
 const G=require('./gearcore.js');const fs=require('fs');
 const S=[4,5,6,7,8,9,10,11,12,14,16,18,20,22,25,30,35,40];
-for(const f of ['catalog_G.json','catalog_S.json']){
+for(const f of ['catalog_G.json']){
   const c=JSON.parse(fs.readFileSync(f));let n=0;
   for(const [id,d] of Object.entries(c)) for(const nz of ['0.4','0.2']){
     const m=d.min_d[nz]; if(m==null) continue; const i=S.indexOf(m); if(i<=0) continue;

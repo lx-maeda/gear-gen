@@ -360,7 +360,6 @@ function drawStage(box, d, D, loop, real, sim) {
 // ---------- カタログ ----------
 const groups = [
   { prefix: "G", title: "模様入り", sub: "通常のノズルなら外径15〜25mmくらいから" },
-  { prefix: "S", title: "シンプル", sub: "歯と穴だけの、つぶれにくい形。小さいサイズ向け" },
 ];
 const catIds = Object.keys(CATALOG).filter((id) => !CATALOG[id].stack && (CATALOG[id].min_d["0.2"] != null || CATALOG[id].min_d["0.4"] != null)); // 二段目つきは当面出さない
 catIds.forEach((id) => (CATALOG[id].__key = id));

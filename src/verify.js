@@ -1,5 +1,5 @@
 const G=require('./gearcore.js');
-const cats=Object.assign({},require('./catalog_G.json'),require('./catalog_S.json'));
+const cats=require('./catalog_G.json');
 let ok=0,ng=[];const t0=Date.now();
 for(const [id,d] of Object.entries(cats)){
   for(const nz of ["0.4","0.2"]){
