@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>歯車工房</title>
+<title>GEAR GEN</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -144,7 +144,7 @@ tfoot td{font-weight:700;border-bottom:0}
   <header class="top">
     <div class="brand">
       <svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="brandGear" fill="var(--brass)" fill-rule="evenodd"/></svg>
-      <div><h1>歯車工房</h1><p>3Dプリントの飾り歯車を、好きな形とサイズで</p></div>
+      <div><h1 style="letter-spacing:.12em">GEAR GEN</h1><p>3Dプリントの飾り歯車を、好きな形とサイズで</p></div>
     </div>
     <nav class="tabs" aria-label="ページ">
       <a href="#catalog" data-view="catalog">カタログ</a>
@@ -1162,7 +1162,7 @@ function renderOrder() {
 }
 function csvCell(v) { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 function orderText() {
-  const lines = ["歯車の注文", "形,外径mm,厚さmm,個数,刷り方,設定"];
+  const lines = ["GEAR GEN 注文", "形,外径mm,厚さmm,個数,刷り方,設定"];
   for (const it of order) {
     lines.push([it.name, it.D, it.t || thick(it.D), it.qty, it.nozzle === "0.2" ? "細ノズル" : "通常",
       it.kind === "custom" ? JSON.stringify(it.design) : ""].map(csvCell).join(","));
