@@ -736,7 +736,7 @@ const groups = [
   { prefix: "G", title: "模様入り", sub: "通常のノズルなら外径15〜25mmくらいから" },
   { prefix: "S", title: "シンプル", sub: "歯と穴だけの、つぶれにくい形。小さいサイズ向け" },
 ];
-const catIds = Object.keys(CATALOG).filter((id) => CATALOG[id].min_d["0.2"] != null || CATALOG[id].min_d["0.4"] != null);
+const catIds = Object.keys(CATALOG).filter((id) => !CATALOG[id].stack && (CATALOG[id].min_d["0.2"] != null || CATALOG[id].min_d["0.4"] != null)); // 二段目つきは当面出さない
 catIds.forEach((id) => (CATALOG[id].__key = id));
 let catD = Math.max(10, store.get("catD", 15));
 
@@ -857,9 +857,6 @@ const SLIDERS = [
   ]],
   ["仕上げ", [
     ["soft", "角の丸み", 0, 0.02, 0.0005, 1000, ""],
-    ["stack.kind", "二段目(重ねる小歯車)", "select:stack"],
-    ["stack.n", "二段目の歯の数", 5, 14, 1, 1, "枚", (d) => !!d.stack],
-    ["stack.scale", "二段目の大きさ", 0.3, 0.6, 0.005, 100, "%", (d) => !!d.stack],
   ]],
 ];
 const getK = (o, k) => k.split(".").reduce((a, b) => (a == null ? a : a[b]), o);
@@ -869,6 +866,7 @@ let mk = { d: null, key: 0, D: Math.max(10, store.get("mkD", 20)), min: null, t:
 function clean(d) {
   const c = JSON.parse(JSON.stringify(d));
   delete c.min_d; delete c.min_s; delete c.__key;
+  c.stack = null; // 二段目は当面なし
   c.rot = c.rot || 0;
   return c;
 }
@@ -1043,7 +1041,7 @@ function randomDesign(small) {
   d.hole_size = r3(rnd(0.35, 0.6));
   d.soft = +rnd(0.006, 0.016).toFixed(4);
   d.stack = null; d.rot = 0;
-  if (!small && Math.random() < 0.18) {
+  if (false) { // 二段目は当面なし
     const st = randomTooth(false, choose(["trap", "round", "block"]));
     st.n = irnd(7, 12); st.scale = r3(Math.max(d.hub + 0.12, rnd(0.36, 0.52))); st.depth = r3(st.scale * rnd(0.2, 0.28));
     d.stack = st;
