@@ -119,7 +119,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 /* 注文 */
 .table-wrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
-table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:560px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+td .qty{width:4.2em}
+td .chip{white-space:nowrap}
+th,td{padding:8px 6px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-size:.78rem;color:var(--muted);font-weight:500;letter-spacing:.04em}
 td.r,th.r{text-align:right}
@@ -222,9 +225,9 @@ tfoot td{font-weight:700;border-bottom:0}
   <section class="view" id="view-order" hidden>
     <div class="table-wrap">
       <table>
-        <thead><tr><th></th><th>形</th><th class="r">外径</th><th class="r">個数</th><th></th></tr></thead>
+        <thead><tr><th></th><th>形</th><th class="r">個数</th><th></th></tr></thead>
         <tbody id="orderRows"></tbody>
-        <tfoot><tr><td></td><td colspan="2">合計</td><td class="r num" id="orderQty"></td><td></td></tr></tfoot>
+        <tfoot><tr><td></td><td>合計</td><td class="r num" id="orderQty"></td><td></td></tr></tfoot>
       </table>
     </div>
     <div class="two" style="margin-top:16px">
@@ -242,9 +245,17 @@ tfoot td{font-weight:700;border-bottom:0}
       <div class="panel">
         <h3>注文内容を送る</h3>
         <ol class="how"><li>「注文内容をコピー」を押す</li><li>メッセージに貼って送る</li><li>お値段とお届けの時期をご連絡します</li></ol>
-        <textarea id="odText" rows="9" readonly spellcheck="false"></textarea>
+        <textarea id="odText" rows="8" readonly spellcheck="false"></textarea>
         <div class="actions"><button class="btn" type="button" id="odCopy">注文内容をコピー</button><button class="btn ghost" type="button" id="odClear">リストを空にする</button></div>
         <p class="note" id="odClearAsk" hidden>もう一度押すと空になります</p>
+        <details>
+          <summary>注文を読み込む</summary>
+          <div style="display:grid;gap:8px;margin-top:8px">
+            <p class="note" style="margin:0">送った(受け取った)注文の文をそのまま貼ると、注文リストに戻せます。今のリストは置き換わります。</p>
+            <textarea id="odImport" rows="4" spellcheck="false"></textarea>
+            <div class="actions"><button class="chip" type="button" id="odLoad">読み込む</button></div>
+          </div>
+        </details>
       </div>
     </div>
   </section>
@@ -735,44 +746,97 @@ function renderOrder() {
   const c = $("#orderCount"), n = order.length;
   c.hidden = !n; c.textContent = n;
   const rows = $("#orderRows");
-  if (!n) rows.innerHTML = `<tr><td colspan="5" class="empty">まだ何も入っていません。カタログか「形をつくる」から入れてください。</td></tr>`;
+  if (!n) rows.innerHTML = `<tr><td colspan="4" class="empty">まだ何も入っていません。カタログか「形をつくる」から入れてください。</td></tr>`;
   else rows.innerHTML = order.map((it, i) => {
     const p = gearPaths(it.kind === "cat" ? it.id : "o" + it.uid, itemDesign(it), 40, false);
-    return `<tr><td>${gearSvg(p, 21.5)}</td><td><b>${it.name}</b>${it.kind === "custom" ? '<br><span class="note">オリジナル</span>' : ""}</td>
-      <td class="r num">${it.D}mm<br><span class="note">厚さ${it.t || thick(it.D)}mm</span></td>
+    return `<tr><td>${gearSvg(p, 21.5)}</td><td><b>${it.name}</b><br><span class="note num">${it.D}mm・厚さ${it.t || thick(it.D)}mm${it.kind === "custom" ? "・オリジナル" : ""}</span></td>
       <td class="r"><input type="number" class="qty num" min="1" value="${it.qty}" data-i="${i}" aria-label="個数"></td>
       <td><button class="chip" type="button" data-del="${i}">削除</button></td></tr>`;
   }).join("");
   const q = order.reduce((s, it) => s + it.qty, 0);
   $("#orderQty").textContent = q + "個";
-  $("#odText").value = orderText();
+  refreshText();
 }
-function csvCell(v) { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-function orderText() {
-  const lines = ["GEAR GEN 注文", "形,外径mm,厚さmm,個数,刷り方,設定"];
-  for (const it of order) {
-    lines.push([it.name, it.D, it.t || thick(it.D), it.qty, it.nozzle === "0.2" ? "細ノズル" : "通常",
-      it.kind === "custom" ? JSON.stringify(it.design) : ""].map(csvCell).join(","));
-  }
-  lines.push(`合計,,,${order.reduce((s, it) => s + it.qty, 0)},,`);
-  lines.push("", "色: " + $("#odColor").value);
+// ---------- 注文の文字(読める要約 + 復元用の記号) ----------
+// 形の設定は決まった順の整数の並びにする(種類は番号、小数は1000倍など)
+const KINDS = { tooth: ["trap", "round", "point", "block", "ratchet", "hook", "scallop", "sprocket"],
+  web: ["solid", "spokes", "curve", "s", "taper", "holes", "semi", "petals", "star", "double"],
+  hole: ["none", "round", "square", "hex", "star", "cross"] };
+const DFIELDS = [["tooth.kind", "tooth"], ["tooth.n", 1], ["tooth.depth", 1000], ["tooth.frac", 1000], ["tooth.tip", 1000],
+  ["rim", 1000], ["hub", 1000], ["web", "web"], ["count", 1], ["width", 1000], ["corner", 1000], ["curve", 1000],
+  ["phase", 1000], ["fill", 1000], ["hole", "hole"], ["hole_size", 1000], ["soft", 10000], ["rot", 1]];
+function packDesign(d) { return DFIELDS.map(([k, f]) => typeof f === "string" ? KINDS[f].indexOf(getK(d, k)) : Math.round((getK(d, k) || 0) * f)); }
+function unpackDesign(a) {
+  const d = { tooth: {}, stack: null };
+  DFIELDS.forEach(([k, f], i) => setK(d, k, typeof f === "string" ? KINDS[f][a[i]] : a[i] / f));
+  return d;
+}
+const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+async function squeeze(str, mode) {
+  const ds = new Blob([str]).stream().pipeThrough(new (mode === "c" ? CompressionStream : DecompressionStream)("deflate-raw"));
+  return new Uint8Array(await new Response(ds).arrayBuffer());
+}
+async function encodeOrder() {
+  const payload = { v: 1, c: $("#odColor").selectedIndex, m: $("#odMemo").value.trim(),
+    i: order.map((it) => it.kind === "cat" ? [it.id, it.D, it.t || thick(it.D), it.qty]
+      : [it.name, it.D, it.t || thick(it.D), it.qty, it.nozzle === "0.2" ? 2 : 4, packDesign(it.design)]) };
+  const json = JSON.stringify(payload);
+  try { return "#GG1:" + b64u(await squeeze(json, "c")); }
+  catch (e) { return "#GG0:" + b64u(new TextEncoder().encode(json)); } // 圧縮が使えないブラウザ
+}
+async function decodeOrder(text) {
+  const m = text.match(/#GG([01]):([A-Za-z0-9_-]+)/);
+  if (!m) throw new Error("記号が見つかりません");
+  const bytes = unb64u(m[2]);
+  const json = m[1] === "1" ? new TextDecoder().decode(await squeeze(bytes, "d")) : new TextDecoder().decode(bytes);
+  const p = JSON.parse(json);
+  const items = p.i.map((a) => {
+    if (a.length === 4) {
+      const d = CATALOG[a[0]]; if (!d) throw new Error(a[0] + " はカタログにありません");
+      return { kind: "cat", id: a[0], name: a[0], D: a[1], t: a[2], qty: a[3], nozzle: judge(d.min_d, a[1]).nozzle || "0.2", stack: false };
+    }
+    return { kind: "custom", name: a[0], D: a[1], t: a[2], qty: a[3], nozzle: a[4] === 2 ? "0.2" : "0.4", design: unpackDesign(a[5]), stack: false };
+  });
+  return { items, color: p.c, memo: p.m || "" };
+}
+function orderSummary() {
+  const lines = ["GEAR GEN 注文"];
+  for (const it of order) lines.push(`${it.name} ${it.D}mm 厚さ${it.t || thick(it.D)} ×${it.qty}${it.kind === "custom" ? "(オリジナル)" : ""}`);
+  lines.push(`合計 ${order.reduce((s, it) => s + it.qty, 0)}個`, "色: " + $("#odColor").value);
   const memo = $("#odMemo").value.trim();
   if (memo) lines.push("メモ: " + memo.replace(/\n/g, " "));
   return lines.join("\n");
 }
+let textToken = 0;
+async function refreshText() {
+  const tk = ++textToken;
+  if (!order.length) { $("#odText").value = ""; return; }
+  const code = await encodeOrder();
+  if (tk === textToken) $("#odText").value = orderSummary() + "\n" + code;
+}
 $("#orderRows").addEventListener("input", (e) => { const i = e.target.dataset.i; if (i != null) { order[i].qty = Math.max(1, +e.target.value || 1); saveOrder(); const keep = document.activeElement === e.target; renderOrderTotalsOnly(); } });
 function renderOrderTotalsOnly() {
   const q = order.reduce((s, it) => s + it.qty, 0);
-  $("#orderQty").textContent = q + "個"; $("#odText").value = orderText();
+  $("#orderQty").textContent = q + "個"; refreshText();
 }
 $("#orderRows").addEventListener("click", (e) => { const i = e.target.dataset.del; if (i != null) { order.splice(+i, 1); saveOrder(); renderOrder(); } });
-for (const id of ["#odColor", "#odMemo"]) $(id).addEventListener("input", () => { $("#odText").value = orderText(); store.set("od", { c: $("#odColor").value, m: $("#odMemo").value }); });
+for (const id of ["#odColor", "#odMemo"]) $(id).addEventListener("input", () => { refreshText(); store.set("od", { c: $("#odColor").value, m: $("#odMemo").value }); });
 (() => { const o = store.get("od", null); if (o) { $("#odColor").value = o.c; $("#odMemo").value = o.m || ""; } })();
 $("#odCopy").addEventListener("click", () => {
-  const t = orderText();
-  if (!order.length) { toast("注文リストが空です"); return; }
+  const t = $("#odText").value;
+  if (!order.length || !t) { toast("注文リストが空です"); return; }
   const fallback = () => { const ta = $("#odText"); ta.focus(); ta.select(); toast("文字を選びました。長押しやCtrl+Cでコピーしてください"); };
   try { navigator.clipboard.writeText(t).then(() => toast("コピーしました。メッセージに貼ってください"), fallback); } catch (e) { fallback(); }
+});
+$("#odLoad").addEventListener("click", async () => {
+  try {
+    const r = await decodeOrder($("#odImport").value);
+    order = r.items.map((it, k) => Object.assign(it, { uid: Date.now() + k })); saveOrder();
+    if (r.color >= 0 && r.color < $("#odColor").options.length) $("#odColor").selectedIndex = r.color;
+    $("#odMemo").value = r.memo; store.set("od", { c: $("#odColor").value, m: r.memo });
+    renderOrder(); $("#odImport").value = ""; toast(`${order.length}件を読み込みました`);
+  } catch (e) { toast("読み込めませんでした。注文の文をそのまま貼ってください"); }
 });
 let clearArm = false;
 $("#odClear").addEventListener("click", () => {
