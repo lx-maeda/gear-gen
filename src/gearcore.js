@@ -355,7 +355,7 @@
   }
 
   function toSvgPath(g, scale = 1) {
-    return g.map((r) => "M" + r.map((q) => (q.X * scale).toFixed(1) + " " + (-q.Y * scale).toFixed(1)).join("L") + "Z").join("");
+    return g.map((r) => "M" + r.map((q) => (q.X * scale).toFixed(2) + " " + (-q.Y * scale).toFixed(2)).join("L") + "Z").join("");
   }
 
   // 刷り上がり予想: 消える細い所(lost)と、埋まるすき間(filled)
