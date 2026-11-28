@@ -161,12 +161,7 @@ tfoot td{font-weight:700;border-bottom:0}
       </div>
       <div class="ruler-row">
         <div class="chips" id="sizeChips"></div>
-        <label class="check"><input type="checkbox" id="onlyOk"> このサイズで作れる形だけ</label>
-      </div>
-      <div class="legend">
-        <span><span class="pill ok">作れます</span> 通常のノズルできれいに出る</span>
-        <span><span class="pill fine">細ノズル</span> 細いノズルで刷る</span>
-        <span><span class="pill ng">○mmから</span> このサイズでは模様がつぶれる</span>
+        <span class="note" id="catCount"></span>
       </div>
     </div>
     <div id="catGroups"></div>
@@ -187,8 +182,7 @@ tfoot td{font-weight:700;border-bottom:0}
           <span class="scale-note" id="mkScale"></span>
         </div>
         <div class="legend"><span style="color:var(--lost)">■ 細すぎて消える所</span><span style="color:var(--filled)">■ すき間が埋まる所</span><span>(予想するノズルは判定の結果に合わせて自動)</span></div>
-        <div class="verdict" id="mkVerdict"></div>
-        <dl class="facts" id="mkFacts"></dl>
+        <div class="verdict" id="mkVerdict" hidden></div>
         <div class="field"><span>名前(注文リストに出ます)</span><input type="text" id="mkName" value="オリジナル1" maxlength="24"></div>
         <div class="actions">
           <label class="check">個数 <input type="number" id="mkQty" class="qty" min="1" value="1"></label>
@@ -202,7 +196,6 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="actions">
           <button class="btn" type="button" id="idRandom">おまかせ12案</button>
           <button class="btn ghost" type="button" id="idSimilar">今の形に似た12案</button>
-          <label class="check"><input type="checkbox" id="idOnlyStd" checked> 通常ノズルで作れる案だけ</label>
         </div>
         <p class="note" id="idStatus" style="margin:0"></p>
         <div class="idea-grid" id="idGrid"></div>
@@ -229,9 +222,9 @@ tfoot td{font-weight:700;border-bottom:0}
   <section class="view" id="view-order" hidden>
     <div class="table-wrap">
       <table>
-        <thead><tr><th></th><th>形</th><th class="r">外径</th><th>刷り方</th><th class="r">個数</th><th></th></tr></thead>
+        <thead><tr><th></th><th>形</th><th class="r">外径</th><th class="r">個数</th><th></th></tr></thead>
         <tbody id="orderRows"></tbody>
-        <tfoot><tr><td></td><td colspan="3">合計</td><td class="r num" id="orderQty"></td><td></td></tr></tfoot>
+        <tfoot><tr><td></td><td colspan="2">合計</td><td class="r num" id="orderQty"></td><td></td></tr></tfoot>
       </table>
     </div>
     <div class="two" style="margin-top:16px">
@@ -271,8 +264,6 @@ tfoot td{font-weight:700;border-bottom:0}
         <div class="bar"><span class="scale-note" id="dtScale"></span></div>
       </div>
       <div class="panel">
-        <div class="verdict" id="dtVerdict"></div>
-        <dl class="facts" id="dtFacts"></dl>
         <div class="actions">
           <label class="check">個数 <input type="number" id="dtQty" class="qty" min="1" value="1"></label>
           <label class="check">厚さ <select id="dtThick"><option value="">おすすめ</option><option value="1">1.0mm</option><option value="1.2">1.2mm</option><option value="1.6">1.6mm</option><option value="2">2.0mm</option><option value="2.5">2.5mm</option><option value="3">3.0mm</option></select></label>
@@ -363,7 +354,7 @@ function buildCatalog() {
   for (const id of catIds) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "card"; b.dataset.id = id;
-    b.innerHTML = `<div class="pic"></div><div class="row"><span class="id">${id}</span><span class="pill"></span></div>`;
+    b.innerHTML = `<div class="pic"></div><div class="row"><span class="id">${id}</span></div>`;
     b.addEventListener("click", () => openDetail(id));
     $("#grid-" + id[0]).appendChild(b);
   }
@@ -384,50 +375,44 @@ function buildCatalog() {
 function updateCatalog() {
   $("#catSize").value = catD;
   $("#catSizeOut").innerHTML = `${catD}<small> mm</small>`;
-  const only = $("#onlyOk").checked;
+  let n = 0;
   for (const card of document.querySelectorAll(".card")) {
-    const d = CATALOG[card.dataset.id], j = judge(d.min_d, catD);
-    const pill = card.querySelector(".pill");
-    pill.className = "pill " + j.cls; pill.textContent = j.label;
-    card.classList.toggle("dim", j.cls === "ng");
-    card.hidden = only && j.cls === "ng";
+    const ok = judge(CATALOG[card.dataset.id].min_d, catD).cls !== "ng";
+    card.hidden = !ok; n += ok;
   }
+  $("#catCount").textContent = n ? `外径${catD}mmで作れる形 ${n}種類` : `外径${catD}mmで作れる形はありません。もう少し大きくしてください`;
   for (const c of document.querySelectorAll("#sizeChips .chip")) c.setAttribute("aria-pressed", String(+c.dataset.v === catD));
   store.set("catD", catD);
 }
 $("#sizeChips").innerHTML = [10, 12, 15, 18, 20, 25, 35, 50].map((v) => `<button type="button" class="chip num" data-v="${v}">${v}mm</button>`).join("");
 $("#sizeChips").addEventListener("click", (e) => { const v = e.target.dataset.v; if (v) { catD = +v; updateCatalog(); } });
 $("#catSize").addEventListener("input", (e) => { catD = +e.target.value; updateCatalog(); });
-$("#onlyOk").addEventListener("change", updateCatalog);
 
 // ---------- 詳細 ----------
 let dt = { id: null, D: 15 };
 function openDetail(id) {
-  dt = { id, D: catD };
+  const d = CATALOG[id], lo = minFor(d.min_d);
+  dt = { id, D: Math.max(catD, lo) };
+  $("#dtSize").min = lo;
   $("#dtTitle").textContent = id;
   $("#dtSize").value = dt.D; $("#dtQty").value = 1; dt.t = null; $("#dtThick").value = "";
   $("#detail").showModal();
   renderDetail();
 }
-function verdictHtml(j, D, nozzleNote) {
-  if (j.cls === "ok") return `<b>外径${D}mm、作れます</b><span>通常のノズル(0.4mm)できれいに出る見込みです。</span>`;
-  if (j.cls === "fine") return `<b>外径${D}mm、細いノズルで作れます</b><span>0.2mmノズルに付け替えて刷ります。${nozzleNote || ""}</span>`;
-  return `<b>外径${D}mmでは模様がつぶれます</b><span>${j.from ? j.from + "mm以上にするか、模様の少ない形を選んでください。" : "このサイズの範囲では作れません。"}</span>`;
+function minFor(m) { return Math.max(MIN_D, m["0.2"] ?? m["0.4"] ?? 999); } // 作れる一番小さい外径
+function verdictHtml(j, D) {
+  return `<b>この形は外径${D}mmだと模様がつぶれます</b><span>${j.from ? "外径" + Math.max(MIN_D, j.from) + "mm以上にするか、" : ""}線を太く・模様の数を少なくしてください。</span>`;
 }
 function factsHtml(d, D, t, j) {
   const tt = t || thick(D);
-  const m = d.min_d || {};
-  return `<dt>厚さ</dt><dd class="num">${tt}mm${t ? "" : "(おすすめ)"}${d.stack ? " + 二段目 " + GC.thickness(D)[1] + "mm" : ""}</dd>
-    <dt>作れる外径</dt><dd class="num">${m["0.4"] ? Math.max(MIN_D, m["0.4"]) + "mm〜(通常)" : ""}${m["0.4"] && m["0.2"] ? "/" : ""}${m["0.2"] ? Math.max(MIN_D, m["0.2"]) + "mm〜(細ノズル)" : ""}${!m["0.4"] && !m["0.2"] ? (m.done ? "100mmまでの範囲では作れません" : "調べています…") : ""}</dd>`;
+  return `<dt>厚さ</dt><dd class="num">${tt}mm${t ? "" : "(おすすめ)"}${d.stack ? " + 二段目 " + GC.thickness(D)[1] + "mm" : ""}</dd>`;
 }
 function renderDetail() {
   const d = CATALOG[dt.id], loop = false, j = judge(d.min_d, dt.D);
   $("#dtSizeOut").innerHTML = `${dt.D}<small> mm</small>`;
   const st = drawStage($("#dtView"), d, dt.D, loop, false, null);
   $("#dtScale").textContent = `方眼1マス = ${st}mm`;
-  const v = $("#dtVerdict"); v.className = "verdict " + j.cls; v.innerHTML = verdictHtml(j, dt.D);
-  $("#dtFacts").innerHTML = factsHtml(d, dt.D, dt.t, j);
-  $("#dtAdd").disabled = !j.nozzle;
+  $("#dtThick").options[0].text = `おすすめ(${thick(dt.D)}mm)`;
 }
 $("#dtSize").addEventListener("input", (e) => { dt.D = +e.target.value; renderDetail(); });
 $("#dtThick").addEventListener("change", (e) => { dt.t = e.target.value ? +e.target.value : null; renderDetail(); });
@@ -545,14 +530,14 @@ function changed(rebuild, released) {
 }
 function runJudge() {
   const token = ++judgeToken, d = mk.d, D = mk.D;
-  $("#mkVerdict").className = "verdict"; $("#mkVerdict").innerHTML = "<span>判定しています…</span>";
   setTimeout(() => {
     if (token !== judgeToken) return;
     const r = {};
     for (const nz of ["0.4", "0.2"]) r[nz] = GC.check(d, D, nz).length === 0;
     mk.ok = r; mk.okD = D;
     renderMake(false);
-    // 作れる最小の外径も調べる(少し時間がかかる)
+    if (r["0.4"] || r["0.2"]) return;
+    // 作れないときだけ、作れる最小の外径を調べる(少し時間がかかる)
     setTimeout(() => {
       if (token !== judgeToken) return;
       const m = {};
@@ -577,10 +562,11 @@ function renderMake(fromNav) {
   delete mk.d.__key;
   $("#mkScale").textContent = `方眼1マス = ${st}mm`;
   const v = $("#mkVerdict");
-  if (!j) { v.className = "verdict"; v.innerHTML = "<span>判定しています…</span>"; }
-  else { v.className = "verdict " + j.cls; v.innerHTML = verdictHtml(j, mk.D); }
-  $("#mkFacts").innerHTML = factsHtml(Object.assign({}, mk.d, { min_d: mk.min || {} }), mk.D, mk.t, j || { nozzle: null });
+  v.hidden = !j || j.cls !== "ng";
+  if (!v.hidden) { v.className = "verdict ng"; v.innerHTML = verdictHtml(j, mk.D); }
+  $("#mkThick").options[0].text = `おすすめ(${thick(mk.D)}mm)`;
   $("#mkAdd").disabled = !j || !j.nozzle;
+  $("#mkAdd").textContent = j ? "注文リストに入れる" : "確認しています…";
   store.set("mkD", mk.D);
   if (fromNav) { clearTimeout(judgeTimer); judgeTimer = setTimeout(runJudge, 50); }
 }
@@ -702,7 +688,7 @@ function mutate(base) {
 }
 let ideaToken = 0;
 function makeIdeas(similar) {
-  const token = ++ideaToken, D = mk.D, onlyStd = $("#idOnlyStd").checked, grid = $("#idGrid");
+  const token = ++ideaToken, D = mk.D, onlyStd = false, grid = $("#idGrid");
   const base = clean(mk.d), small = D < 14;
   grid.innerHTML = ""; let found = 0, tries = 0;
   const st = $("#idStatus");
@@ -725,7 +711,7 @@ function makeIdeas(similar) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "idea";
       const p = gearPaths("idea" + token + "-" + found, d, 40, false);
-      b.innerHTML = gearSvg(p, 21.5) + `<span class="pill ${nozzle === "0.4" ? "ok" : "fine"}">${nozzle === "0.4" ? "作れます" : "細ノズル"}</span>`;
+      b.innerHTML = gearSvg(p, 21.5);
       b.addEventListener("click", () => { loadDesign(d); $("#mkBase").value = ""; changed(false, true); document.querySelector("#view-make .stage").scrollIntoView({ behavior: "smooth", block: "start" }); });
       grid.appendChild(b);
     }
@@ -749,11 +735,11 @@ function renderOrder() {
   const c = $("#orderCount"), n = order.length;
   c.hidden = !n; c.textContent = n;
   const rows = $("#orderRows");
-  if (!n) rows.innerHTML = `<tr><td colspan="6" class="empty">まだ何も入っていません。カタログか「形をつくる」から入れてください。</td></tr>`;
+  if (!n) rows.innerHTML = `<tr><td colspan="5" class="empty">まだ何も入っていません。カタログか「形をつくる」から入れてください。</td></tr>`;
   else rows.innerHTML = order.map((it, i) => {
     const p = gearPaths(it.kind === "cat" ? it.id : "o" + it.uid, itemDesign(it), 40, false);
     return `<tr><td>${gearSvg(p, 21.5)}</td><td><b>${it.name}</b>${it.kind === "custom" ? '<br><span class="note">オリジナル</span>' : ""}</td>
-      <td class="r num">${it.D}mm<br><span class="note">厚さ${it.t || thick(it.D)}mm</span></td><td>${it.nozzle === "0.2" ? "細ノズル" : "通常"}</td>
+      <td class="r num">${it.D}mm<br><span class="note">厚さ${it.t || thick(it.D)}mm</span></td>
       <td class="r"><input type="number" class="qty num" min="1" value="${it.qty}" data-i="${i}" aria-label="個数"></td>
       <td><button class="chip" type="button" data-del="${i}">削除</button></td></tr>`;
   }).join("");
