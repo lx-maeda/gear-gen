@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GEAR GEN</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 工房の部品棚:上にサイズの物差し、下に引き出し(カード)。真鍮の部品を、緑青色の道具で扱う */
+:root{
+  --bg:#eceeea; --panel:#fbfbf8; --ink:#1e2320; --muted:#5b655f; --line:#d3d8d2;
+  --brass:#b68b3a; --brass-edge:#7d5c1f; --brass-top:#d4ae64;
+  --accent:#2e6062; --accent-ink:#ffffff; --accent-soft:#dcebea;
+  --ok:#2b7a4b; --ok-soft:#e1f1e6; --warn:#9a5a00; --warn-soft:#f7ead4; --bad:#a8322a; --bad-soft:#f6e0dd;
+  --lost:#d9534f; --filled:#3b7fd0;
+  --f-display:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141816; --panel:#1c211e; --ink:#e7ebe7; --muted:#9ca69f; --line:#323a35;
+  --brass:#c99c4a; --brass-edge:#e2c27e; --brass-top:#e8cb8a;
+  --accent:#7cc0b6; --accent-ink:#0f1a18; --accent-soft:#22312f;
+  --ok:#7fd19c; --ok-soft:#1f3326; --warn:#f0b866; --warn-soft:#3a2d17; --bad:#f19a92; --bad-soft:#3d2220;
+  --lost:#ff7b76; --filled:#6aa8f2; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141816; --panel:#1c211e; --ink:#e7ebe7; --muted:#9ca69f; --line:#323a35;
+  --brass:#c99c4a; --brass-edge:#e2c27e; --brass-top:#e8cb8a;
+  --accent:#7cc0b6; --accent-ink:#0f1a18; --accent-soft:#22312f;
+  --ok:#7fd19c; --ok-soft:#1f3326; --warn:#f0b866; --warn-soft:#3a2d17; --bad:#f19a92; --bad-soft:#3d2220;
+  --lost:#ff7b76; --filled:#6aa8f2; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:1120px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.3}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;padding-block:22px 14px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{width:40px;height:40px;flex:none}
+.brand h1{font-size:1.55rem;font-weight:800;letter-spacing:.02em}
+.ver{font-family:var(--f-mono);font-size:.8rem;font-weight:400;letter-spacing:0;color:var(--muted);vertical-align:middle}
+.brand p{margin:0;color:var(--muted);font-size:.85rem}
+nav.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
+nav.tabs a{padding:6px 14px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:500;font-size:.92rem;white-space:nowrap}
+nav.tabs a[aria-current="page"]{background:var(--accent);color:var(--accent-ink)}
+.badge{display:inline-block;min-width:1.4em;padding:0 .4em;margin-left:4px;border-radius:999px;background:var(--brass);color:#fff;font-size:.75rem;text-align:center}
+
+.intro{color:var(--muted);margin:14px 0 0;max-width:68ch;font-size:.92rem}
+section.view{padding-top:18px}
+
+/* サイズの物差し */
+.ruler{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px}
+.ruler-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.ruler label{font-weight:700}
+.size-out{font-family:var(--f-mono);font-size:1.6rem;font-weight:500;min-width:4.5ch}
+.size-out small{font-size:.9rem;color:var(--muted)}
+input[type=range]{accent-color:var(--accent);flex:1;min-width:160px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:2px 10px;font-size:.85rem}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.check{display:flex;align-items:center;gap:6px;font-size:.9rem}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;color:var(--muted)}
+
+/* カード */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 10px 12px;display:grid;gap:4px;text-align:left}
+.card:hover{border-color:var(--accent)}
+.card .pic{aspect-ratio:1;width:100%;display:grid;place-items:center}
+.card svg{width:100%;height:100%}
+.card.dim .pic{opacity:.28}
+.card .id{font-family:var(--f-mono);font-weight:500;font-size:.95rem}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.pill{font-size:.72rem;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.fine{background:var(--warn-soft);color:var(--warn)}
+.pill.ng{background:var(--bad-soft);color:var(--bad)}
+.price{font-family:var(--f-mono);font-size:.9rem}
+.group-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:26px}
+.group-title h2{white-space:nowrap}
+.group-title h2{font-size:1.15rem}
+.group-title span{color:var(--muted);font-size:.85rem}
+
+/* 詳細・編集の共通 */
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.stage .view-box{display:grid;place-items:center;min-height:280px;background:var(--bg);border-radius:8px}
+.scale-note{font-size:.8rem;color:var(--muted)}
+.view-box line.mj{stroke:var(--muted);opacity:.45}
+.stage .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.88rem}
+.verdict{border-radius:10px;padding:10px 12px;font-size:.92rem;display:grid;gap:2px}
+.verdict.ok{background:var(--ok-soft)} .verdict.fine{background:var(--warn-soft)} .verdict.ng{background:var(--bad-soft)}
+.verdict b{font-size:1rem}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.9rem;margin:0}
+.facts dt{color:var(--muted)} .facts dd{margin:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:12px}
+.field{display:grid;gap:4px}
+.field>span{font-size:.85rem;color:var(--muted);display:flex;justify-content:space-between}
+.field output{font-family:var(--f-mono);color:var(--ink)}
+select,input[type=number],input[type=text],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0}
+textarea{width:100%;font-family:var(--f-mono);font-size:.8rem}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:10px;margin:0;min-width:0}
+legend{font-weight:700;padding:0 4px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:8px 18px;font-weight:700}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:.82rem;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:0;width:min(980px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}
+.dlg-body{padding:16px}
+.x{border:0;background:transparent;font-size:1.4rem;line-height:1;padding:4px 8px}
+
+/* 注文 */
+.table-wrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+td .qty{width:4.2em}
+td .chip{white-space:nowrap}
+.price-line{font-weight:700}
+.row-color{margin-top:4px;font-size:.82rem;padding:2px 6px}
+th,td{padding:8px 6px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:.78rem;color:var(--muted);font-weight:500;letter-spacing:.04em}
+td.r,th.r{text-align:right}
+td svg{width:34px;height:34px;display:block}
+tfoot td{font-weight:700;border-bottom:0}
+.qty{width:5em}
+.idea-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.idea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px;display:grid;gap:2px;justify-items:center}
+.idea:hover{border-color:var(--accent)}
+.idea svg{width:100%;aspect-ratio:1;height:auto}
+.idea .pill{font-size:.68rem}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.how{display:grid;gap:6px;margin:0;padding-left:1.3em;font-size:.9rem}
+.coin{display:grid;place-items:center;gap:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head><body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="brandGear" fill="var(--brass)" fill-rule="evenodd"/></svg>
+      <div><h1 style="letter-spacing:.12em">GEAR GEN <span class="ver num">v22</span></h1></div>
+    </div>
+    <nav class="tabs" aria-label="ページ">
+      <a href="#catalog" data-view="catalog">カタログ</a>
+      <a href="#make" data-view="make">形をつくる</a>
+      <a href="#order" data-view="order">注文リスト<span class="badge num" id="orderCount" hidden>0</span></a>
+    </nav>
+  </header>
+  <p class="intro">サイズを決めると、そのサイズで作れる形がわかります。気に入った形を注文リストに入れ、最後に「注文内容をコピー」してメッセージに貼ってください。値段は外径で決まります(送料別)。</p>
+
+  <!-- カタログ -->
+  <section class="view" id="view-catalog">
+    <div class="ruler">
+      <div class="ruler-row">
+        <label for="catSize">作りたい外径</label>
+        <output class="size-out" id="catSizeOut" for="catSize">15<small> mm</small></output>
+        <input type="range" id="catSize" min="10" max="70" step="5" value="15">
+      </div>
+      <div class="ruler-row">
+        <div class="chips" id="sizeChips"></div>
+        <span class="note" id="catCount"></span>
+      </div>
+      <div class="ruler-row">
+        <span class="note num" id="priceTable"></span>
+      </div>
+    </div>
+    <div id="catGroups"></div>
+  </section>
+
+  <!-- 形をつくる -->
+  <section class="view" id="view-make" hidden>
+    <div class="two">
+      <div class="stage">
+        <div class="bar">
+          <label for="mkSize"><b>外径</b></label>
+          <output class="size-out num" id="mkSizeOut" for="mkSize">20<small> mm</small></output>
+          <input type="range" id="mkSize" min="10" max="70" step="5" value="20">
+        </div>
+        <div class="view-box" id="mkView"></div>
+        <div class="bar">
+          <label class="check"><input type="checkbox" id="mkSim" checked> 刷り上がり予想</label>
+          <span class="scale-note" id="mkScale"></span>
+        </div>
+        <div class="legend"><span style="color:var(--lost)">■ 細すぎて消える所</span><span style="color:var(--filled)">■ すき間が埋まる所</span><span>(予想するノズルは判定の結果に合わせて自動)</span></div>
+        <div class="verdict" id="mkVerdict" hidden></div>
+        <div class="field"><span>名前(注文リストに出ます)</span><input type="text" id="mkName" value="オリジナル1" maxlength="24"></div>
+        <div class="actions">
+          <span class="price-line num" id="mkPrice"></span>
+          <label class="check">個数 <input type="number" id="mkQty" class="qty" min="1" value="1"></label>
+          
+          <label class="check">色 <select id="mkColor" class="color-sel"></select></label>
+          <label class="check">厚さ <select id="mkThick"><option value="">おすすめ</option><option value="1">1.0mm</option><option value="1.2">1.2mm</option><option value="1.6">1.6mm</option><option value="2">2.0mm</option><option value="2.5">2.5mm</option><option value="3">3.0mm</option></select></label>
+          <button class="btn" type="button" id="mkAdd">注文リストに入れる</button>
+        </div>
+      </div>
+      <div style="display:grid;gap:18px;min-width:0">
+      <div class="panel" id="ideas">
+        <div><h3>おまかせで案を出す</h3><p class="note" style="margin:4px 0 0">今の外径で作れる形だけを、12案ずつ出します。気に入った案を押すと、そこから編集できます。</p></div>
+        <div class="actions">
+          <button class="btn" type="button" id="idRandom">おまかせ12案</button>
+          <button class="btn ghost" type="button" id="idSimilar">今の形に似た12案</button>
+          <button class="chip" type="button" id="idReset" hidden>案を消す</button>
+        </div>
+        <p class="note" id="idStatus" style="margin:0"></p>
+        <div class="idea-grid" id="idGrid"></div>
+      </div>
+      <div class="panel" id="mkPanel">
+        <div class="actions">
+          <label class="check">もとにする形 <select id="mkBase"></select></label>
+        </div>
+        <div id="mkControls" style="display:grid;gap:12px"></div>
+        <details>
+          <summary>設定を読み込む・書き出す</summary>
+          <div style="display:grid;gap:8px;margin-top:8px">
+            <p class="note" style="margin:0">形を短い記号で書き出せます。注文文の [ ] の中と同じものです。記号を貼って「読み込む」と、その形を開けます。</p>
+            <textarea id="mkCode" rows="4" spellcheck="false"></textarea>
+            <div class="actions"><button class="chip" type="button" id="mkExport">今の形を書き出す</button><button class="chip" type="button" id="mkImport">読み込む</button></div>
+          </div>
+        </details>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 注文リスト -->
+  <section class="view" id="view-order" hidden>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>形</th><th class="r">個数</th><th></th></tr></thead>
+        <tbody id="orderRows"></tbody>
+        <tfoot><tr><td></td><td>合計<br><span class="note">送料は別です</span></td><td class="r num" id="orderQty"></td><td></td></tr></tfoot>
+      </table>
+    </div>
+    <div class="two" style="margin-top:16px">
+      <div class="panel">
+        <h3>メモ</h3>
+        <label class="field"><span>時期・用途・ご希望など</span><textarea id="odMemo" rows="3" style="font-family:var(--f-body);font-size:.9rem"></textarea></label>
+        <ul class="note" style="margin:0;padding-left:1.2em">
+          <li>外径は10〜70mmを5mm刻みで選べます。ほかのサイズはメモでご相談ください。</li>
+          <li>色は歯車ごとに選べます。黒とダークグレーはマット(塗装の下地向き)です。</li>
+          <li>1個からお受けします。送料は実費をいただきます。</li>
+          <li>厚さは選べます(1〜3mm)。おすすめは35mmまで1.6mm、36mm以上2mmです。</li>
+          <li>「形をつくる」で作った形は、最初に形の確認をさせてください。</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>注文内容を送る</h3>
+        <ol class="how"><li>「注文内容をコピー」を押す</li><li>メッセージに貼って送る</li><li>お届けの時期と送料をご連絡します</li></ol>
+        <textarea id="odText" rows="8" readonly spellcheck="false"></textarea>
+        <div class="actions"><button class="btn" type="button" id="odCopy">注文内容をコピー</button><button class="btn ghost" type="button" id="odClear">リストを空にする</button></div>
+        <p class="note" id="odClearAsk" hidden>もう一度押すと空になります</p>
+        <details>
+          <summary>注文を読み込む</summary>
+          <div style="display:grid;gap:8px;margin-top:8px">
+            <p class="note" style="margin:0">送った(受け取った)注文の文をそのまま貼ると、注文リストに戻せます。今のリストは置き換わります。</p>
+            <textarea id="odImport" rows="4" spellcheck="false"></textarea>
+            <div class="actions"><button class="chip" type="button" id="odLoad">読み込む</button></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+</div>
+
+<dialog id="detail">
+  <div class="dlg-head"><h2 id="dtTitle">G-009</h2><button class="x" type="button" id="dtClose" aria-label="閉じる">×</button></div>
+  <div class="dlg-body">
+    <div class="two">
+      <div class="stage">
+        <div class="bar">
+          <label for="dtSize"><b>外径</b></label>
+          <output class="size-out num" id="dtSizeOut" for="dtSize">15<small> mm</small></output>
+          <input type="range" id="dtSize" min="10" max="70" step="5" value="15">
+        </div>
+        <div class="view-box" id="dtView"></div>
+        <div class="bar"><span class="scale-note" id="dtScale"></span></div>
+      </div>
+      <div class="panel">
+        <div class="actions">
+          <span class="price-line num" id="dtPrice"></span>
+          <label class="check">個数 <input type="number" id="dtQty" class="qty" min="1" value="1"></label>
+          
+          <label class="check">色 <select id="dtColor" class="color-sel"></select></label>
+          <label class="check">厚さ <select id="dtThick"><option value="">おすすめ</option><option value="1">1.0mm</option><option value="1.2">1.2mm</option><option value="1.6">1.6mm</option><option value="2">2.0mm</option><option value="2.5">2.5mm</option><option value="3">3.0mm</option></select></label>
+        </div>
+        <div class="actions"><button class="btn" type="button" id="dtAdd">注文リストに入れる</button><button class="btn ghost" type="button" id="dtEdit">この形をもとに編集</button></div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script>// 歯車の形づくりと「きれいに刷れるか」の判定(gear_gen.py をブラウザ用に移したもの)
+// 座標は整数(1 = 1µm)。設計は外径1基準の比率で持ち、作る外径 D を決めて mm に直す。
+(function (root) {
+  const CL = (typeof ClipperLib !== "undefined") ? ClipperLib : require("clipper-lib");
+  const PI = Math.PI;
+  const RULES = { "0.4": { solid: 0.9, gap: 1.0 }, "0.2": { solid: 0.45, gap: 0.6 } };
+  const SIZES = [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 25, 30, 35, 40, 45, 50, 60, 70, 80, 100];
+  const LOOP_OD = 4.0, LOOP_HOLE = 1.6;
+  const ARC = 3; // 円弧の細かさ(µm)
+
+  // ---------- 形の基本操作 ----------
+  const area = (p) => CL.Clipper.Area(p);
+  function fix(path) { if (area(path) < 0) path.reverse(); return path; }
+  function ring(pts) { return pts.map(([x, y]) => ({ X: Math.round(x), Y: Math.round(y) })); }
+  function clip(type, a, b) {
+    const c = new CL.Clipper();
+    if (a.length) c.AddPaths(a, CL.PolyType.ptSubject, true);
+    if (b && b.length) c.AddPaths(b, CL.PolyType.ptClip, true);
+    const out = new CL.Paths();
+    c.Execute(type, out, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero);
+    return out;
+  }
+  const union = (...gs) => clip(CL.ClipType.ctUnion, [].concat(...gs), []);
+  const diff = (a, b) => (a.length ? (b.length ? clip(CL.ClipType.ctDifference, a, b) : a) : []);
+  const inter = (a, b) => (a.length && b.length ? clip(CL.ClipType.ctIntersection, a, b) : []);
+  function offset(g, delta) {
+    if (!g.length) return [];
+    const co = new CL.ClipperOffset(2, ARC);
+    co.AddPaths(g, CL.JoinType.jtRound, CL.EndType.etClosedPolygon);
+    const out = new CL.Paths();
+    co.Execute(out, delta);
+    return out;
+  }
+  function lineBuf(pts, half, round) {
+    const co = new CL.ClipperOffset(2, ARC);
+    co.AddPath(ring(pts), CL.JoinType.jtRound, round ? CL.EndType.etOpenRound : CL.EndType.etOpenButt);
+    const out = new CL.Paths();
+    co.Execute(out, half);
+    return out;
+  }
+  function circle(r, cx = 0, cy = 0) {
+    const n = Math.max(24, Math.min(180, Math.ceil(2 * PI * r / 60)));
+    const pts = [];
+    for (let i = 0; i < n; i++) pts.push([cx + r * Math.cos(2 * PI * i / n), cy + r * Math.sin(2 * PI * i / n)]);
+    return [fix(ring(pts))];
+  }
+  function poly(pts) { // 自己交差があってもよい点列を、正しい面にする(shapely の buffer(0) 相当)
+    const p = fix(ring(pts));
+    return CL.Clipper.SimplifyPolygon(p, CL.PolyFillType.pftNonZero);
+  }
+  const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
+  function rot(g, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return g.map((p) => p.map((q) => ({ X: Math.round(q.X * c - q.Y * s), Y: Math.round(q.X * s + q.Y * c) })));
+  }
+  const roundConvex = (g, r) => (r > 0 ? offset(offset(g, -r), r) : g);
+  const roundConcave = (g, r) => (r > 0 ? offset(offset(g, r), -r) : g);
+  function hull(pts) {
+    pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  // 面ごと(外周+穴)に分ける
+  function pieces(g) {
+    if (!g.length) return [];
+    const c = new CL.Clipper();
+    c.AddPaths(g, CL.PolyType.ptSubject, true);
+    const tree = new CL.PolyTree();
+    c.Execute(CL.ClipType.ctUnion, tree, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero);
+    const out = [];
+    (function walk(node) {
+      for (const ch of node.Childs()) {
+        if (!ch.IsHole()) {
+          const holes = ch.Childs().map((h) => h.Contour());
+          out.push({ outer: ch.Contour(), holes });
+          for (const h of ch.Childs()) walk(h);
+        }
+      }
+    })(tree);
+    return out;
+  }
+  const pieceArea = (p) => area(p.outer) + p.holes.reduce((s, h) => s + area(h), 0);
+  const pieceGeom = (p) => [p.outer].concat(p.holes);
+
+  // ---------- 歯 ----------
+  function toothPoly(kind, p, r0, r1, frac, tip) {
+    const e = 0.03, hw = frac * p / 2;
+    let pts;
+    if (kind === "trap" || kind === "point") {
+      const t = kind === "trap" ? tip : 0.06;
+      pts = [[r0 - e, -hw], [r1, -hw * t], [r1, hw * t], [r0 - e, hw]];
+    } else if (kind === "round") {
+      const left = [], right = [];
+      for (let i = 0; i < 10; i++) {
+        const t = i / 9, r = r0 + (r1 - r0) * t, a = hw * (1 - (1 - tip) * Math.pow(t, 1.5));
+        left.push([r, -a]); right.push([r, a]);
+      }
+      const top = [];
+      for (let i = 0; i < 6; i++) top.push([r1, -hw * tip + 2 * hw * tip * i / 5]);
+      pts = [[r0 - e, -hw]].concat(left, top, right.reverse(), [[r0 - e, hw]]);
+    } else if (kind === "block") {
+      const half = hw * r0;
+      pts = [[r0 - e, -Math.asin(half / (r0 - e))], [r1, -Math.asin(half / r1)], [r1, Math.asin(half / r1)], [r0 - e, Math.asin(half / (r0 - e))]];
+    } else if (kind === "ratchet") {
+      pts = [[r0 - e, -0.48 * p], [r1, 0.26 * p], [r1, 0.40 * p], [r0 - e, 0.46 * p]];
+    } else if (kind === "hook") {
+      pts = [[r0 - e, -0.47 * p], [r1, 0.27 * p], [r1, 0.43 * p], [r0 + (r1 - r0) * 0.35, 0.22 * p], [r0 - e, 0.12 * p]];
+    } else throw new Error(kind);
+    return pts.map(([r, a]) => pol(r, a));
+  }
+
+  function outline(K, kind, n, depth, frac, tip, soft, r1 = 1.0) {
+    const p = 2 * PI / n, r0 = r1 - depth;
+    let g;
+    if (kind === "scallop") {
+      const b = Math.min(depth, frac * p * r0 / 2 * 1.1);
+      const parts = [circle(r0 * K)];
+      for (let k = 0; k < n; k++) { const [x, y] = pol(r1 - b, k * p); parts.push(circle(b * K, x * K, y * K)); }
+      g = union(...parts);
+    } else if (kind === "sprocket") {
+      const v = (1 - frac) * p * r1 / 2 * 0.85;
+      const cuts = [];
+      for (let k = 0; k < n; k++) { const [x, y] = pol(r1 - depth + v, (k + 0.5) * p); cuts.push(circle(v * K, x * K, y * K)); }
+      g = diff(circle(r1 * K), union(...cuts));
+    } else {
+      const t0 = poly(toothPoly(kind, p, r0, r1, frac, tip).map(([x, y]) => [x * K, y * K]));
+      const parts = [circle(r0 * K)];
+      for (let k = 0; k < n; k++) parts.push(rot(t0, k * p));
+      g = union(...parts);
+    }
+    g = roundConvex(g, soft * K);
+    g = roundConcave(g, soft * 0.7 * K);
+    return g;
+  }
+
+  // ---------- 中の模様 ----------
+  function spoke(K, a, rh, ri, w, style, curve, taper) {
+    const N = 24, rIn = rh * 0.6, rOut = ri + 0.04;
+    if (style === "straight" && taper <= 0) return lineBuf([pol(rIn * K, a), pol(rOut * K, a)], w / 2 * K, false);
+    if (style === "straight") {
+      const wIn = w * (1 + taper), wOut = w * (1 - taper * 0.5), L = [], R = [];
+      for (let i = 0; i < N; i++) {
+        const t = i / (N - 1), r = rIn + (rOut - rIn) * t, ww = (wIn + (wOut - wIn) * t) / 2;
+        const [x, y] = pol(r, a), nx = -Math.sin(a), ny = Math.cos(a);
+        L.push([(x + nx * ww) * K, (y + ny * ww) * K]); R.push([(x - nx * ww) * K, (y - ny * ww) * K]);
+      }
+      return poly(L.concat(R.reverse()));
+    }
+    const pts = [];
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1), r = rIn + (rOut - rIn) * t, tt = Math.max(0, (r - rh) / (ri - rh));
+      const da = style === "curve" ? curve * tt : curve * Math.sin(PI * tt) * 0.8;
+      const [x, y] = pol(r, a + da); pts.push([x * K, y * K]);
+    }
+    return lineBuf(pts, w / 2 * K, false);
+  }
+
+  function webCut(K, d, ri, rh) {
+    const kind = d.web, k = d.count, w = d.width, corner = d.corner, ph = d.phase || 0;
+    const region = diff(circle(ri * K), circle(rh * K));
+    if (kind === "solid" || ri - rh < 0.08 || !k) return [];
+    if (["spokes", "curve", "s", "taper"].includes(kind)) {
+      const style = { spokes: "straight", taper: "straight", curve: "curve", s: "s" }[kind];
+      const sp = [];
+      for (let i = 0; i < k; i++) sp.push(spoke(K, i * 2 * PI / k + ph, rh, ri, w, style, d.curve, kind === "taper" ? 0.6 : 0));
+      return roundConvex(diff(region, union(...sp)), corner * K);
+    }
+    if (kind === "double") {
+      const rm = rh + (ri - rh) * 0.55;
+      const parts = [diff(circle((rm + w * 0.45) * K), circle((rm - w * 0.45) * K))];
+      for (let i = 0; i < k; i++) parts.push(spoke(K, i * 2 * PI / k, rm, ri, w * 0.9, "straight", 0, 0));
+      const k2 = k > 4 ? Math.max(3, Math.floor(k / 2) + 1) : k;
+      for (let i = 0; i < k2; i++) parts.push(spoke(K, (i + 0.5) * 2 * PI / k2, rh, rm + 0.02, w * 0.9, "straight", 0, 0));
+      return roundConvex(diff(region, union(...parts)), corner * K);
+    }
+    if (kind === "semi") {
+      const m = w * 0.6;
+      if (ri - rh < 4 * m) return [];
+      const outDir = d.curve >= 0, fill = Math.max(0, Math.min(1, d.fill)), big = 3.0, sector = 2 * PI / k;
+      let base, cmin, cmax, c;
+      if (outDir) { base = circle((ri - m) * K); cmin = rh + m; cmax = ri - m - 4 * m; c = cmax - (cmax - cmin) * fill; }
+      else { base = diff(region, circle((rh + m) * K)); cmax = ri - m; cmin = rh + m + 4 * m; c = cmin + (cmax - cmin) * fill; }
+      if (cmax <= cmin) return [];
+      const sp = [];
+      for (let i = 0; i < k; i++) sp.push(lineBuf([[0, 0], pol(big * K, i * sector + sector / 2 + ph)], w / 2 * K, false));
+      const wins = [];
+      for (let i = 0; i < k; i++) {
+        const a = i * sector + ph, nx = Math.cos(a), ny = Math.sin(a), tx = -ny, ty = nx, s = outDir ? 1 : -1;
+        const half = poly([[nx * c + tx * big, ny * c + ty * big], [nx * c - tx * big, ny * c - ty * big],
+          [s * nx * big - tx * big, s * ny * big - ty * big], [s * nx * big + tx * big, s * ny * big + ty * big]].map(([x, y]) => [x * K, y * K]));
+        const wedge = poly([[0, 0], pol(big, a - sector / 2), pol(big, a - sector / 4), pol(big, a), pol(big, a + sector / 4), pol(big, a + sector / 2)].map(([x, y]) => [x * K, y * K]));
+        wins.push(inter(inter(base, half), wedge));
+      }
+      let cut = roundConvex(diff(union(...wins), union(...sp)), corner * K);
+      return [].concat(...pieces(cut).filter((p) => pieceArea(p) > Math.pow(w * 1.5 * K, 2)).map(pieceGeom));
+    }
+    if (kind === "holes") {
+      const rm = (ri + rh) / 2, band = (ri - rh) / 2;
+      const rad = Math.min(band - w * 0.5, PI * rm / k - w * 0.5) * d.fill;
+      if (rad < 0.02) return [];
+      const hs = [];
+      for (let i = 0; i < k; i++) { const [x, y] = pol(rm, i * 2 * PI / k + ph); hs.push(circle(rad * K, x * K, y * K)); }
+      return union(...hs);
+    }
+    if (kind === "petals") {
+      const ra = rh + w * 0.6, rb = ri - w * 0.6, pet = [];
+      for (let i = 0; i < k; i++) {
+        const a = i * 2 * PI / k + ph;
+        const sIn = Math.max(0.012, Math.min(0.35 * (ri - rh), PI * ra / k - w * 0.5) * 0.35);
+        const sOut = Math.max(0.02, Math.min(0.45 * (ri - rh), PI * rb / k - w * 0.55) * 0.95);
+        const pts = [];
+        for (const [s, rr] of [[sIn, ra + sIn], [sOut, rb - sOut]]) {
+          const [cx, cy] = pol(rr, a);
+          for (let j = 0; j < 48; j++) pts.push([cx + s * Math.cos(2 * PI * j / 48), cy + s * Math.sin(2 * PI * j / 48)]);
+        }
+        pet.push(poly(hull(pts).map(([x, y]) => [x * K, y * K])));
+      }
+      return inter(union(...pet), region);
+    }
+    if (kind === "star") {
+      const pts = [], rOut = ri + 0.05, rIn = rh + (ri - rh) * d.fill * 0.6;
+      for (let i = 0; i < 2 * k; i++) pts.push(pol((i % 2 === 0 ? rOut : rIn) * K, i * PI / k + ph));
+      const arms = offset(poly(pts), w * 0.25 * K);
+      return roundConvex(diff(region, arms), corner * K);
+    }
+    return [];
+  }
+
+  function hubHole(K, d, rh) {
+    const s = rh * d.hole_size * K, kind = d.hole;
+    if (kind === "none") return [];
+    if (kind === "round") return circle(s);
+    if (kind === "square") return poly([0, 1, 2, 3].map((i) => pol(s * 1.1, i * PI / 2 + PI / 4)));
+    if (kind === "hex") return poly([0, 1, 2, 3, 4, 5].map((i) => pol(s * 1.05, i * PI / 3)));
+    if (kind === "star") return poly([...Array(10).keys()].map((i) => pol(s * (i % 2 === 0 ? 1.15 : 0.55), i * PI / 5 + PI / 2)));
+    if (kind === "cross") {
+      const a = s * 1.15, b = s * 0.42;
+      return union(poly([[-a, -b], [a, -b], [a, b], [-a, b]]), poly([[-b, -a], [b, -a], [b, a], [-b, a]]));
+    }
+    return [];
+  }
+
+  // 外径 D(mm) の歯車。戻り値 {base, top}(整数座標、1=1µm)
+  function build(d, D, loop = false) {
+    const K = D / 2 * 1000, t = d.tooth;
+    let base = outline(K, t.kind, t.n, t.depth, t.frac, t.tip, d.soft);
+    const r0 = 1 - t.depth, ri = r0 - d.rim, rh = d.hub;
+    const hole = hubHole(K, d, rh);
+    base = diff(diff(base, rot(webCut(K, d, ri, rh), (d.rot || 0) * PI / 180)), hole);
+    let top = null;
+    if (d.stack) {
+      const s = d.stack;
+      top = diff(outline(K, s.kind, s.n, s.depth, s.frac, s.tip, d.soft, s.scale), hole);
+    }
+    if (loop) {
+      const cx = (D / 2 + LOOP_OD / 2 - 0.6) * 1000;
+      base = diff(union(base, circle(LOOP_OD / 2 * 1000, cx, 0)), circle(LOOP_HOLE / 2 * 1000, cx, 0));
+    }
+    // 吊り環を上に向ける
+    base = rot(base, PI / 2);
+    if (top) top = rot(top, PI / 2);
+    return { base, top };
+  }
+
+  // ---------- 判定 ----------
+  function segDist2(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0;
+    t = Math.max(0, Math.min(1, t));
+    const x = ax + t * dx - px, y = ay + t * dy - py;
+    return x * x + y * y;
+  }
+  function inside(pt, g) { // g: 向きつきの輪の集まり
+    let w = 0;
+    for (const r of g) { const res = CL.Clipper.PointInPolygon(pt, r); if (res !== 0) w += area(r) > 0 ? 1 : -1; }
+    return w > 0;
+  }
+  function devFrom(piece, ref) { // piece の外周の点が ref からどれだけ離れているか(µm)
+    let worst = 0;
+    for (const q of piece.outer) {
+      if (inside(q, ref)) continue;
+      let best = Infinity;
+      for (const r of ref) for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length];
+        const d2 = segDist2(q.X, q.Y, a.X, a.Y, b.X, b.Y);
+        if (d2 < best) best = d2;
+      }
+      if (best === Infinity) best = 1e18;
+      worst = Math.max(worst, Math.sqrt(best));
+    }
+    return worst;
+  }
+  function centroid(p) {
+    let a = 0, x = 0, y = 0;
+    for (const r of pieceGeom(p)) for (let i = 0; i < r.length; i++) {
+      const p0 = r[i], p1 = r[(i + 1) % r.length], c = p0.X * p1.Y - p1.X * p0.Y;
+      a += c; x += (p0.X + p1.X) * c; y += (p0.Y + p1.Y) * c;
+    }
+    return a ? [x / (3 * a), y / (3 * a)] : [p.outer[0].X, p.outer[0].Y];
+  }
+
+  function checkLayer(g, nozzle, depthMM, r0MM) {
+    const { solid: w, gap: gp } = RULES[nozzle];
+    const W = w * 1000, GP = gp * 1000, issues = [];
+    const ps = pieces(g);
+    if (ps.length !== 1) { issues.push("離れた部品がある"); return issues; }
+    const P = ps[0];
+    const bad = (p, ref, width) => {
+      const [cx, cy] = centroid(p);
+      const outer = Math.hypot(cx, cy) > (r0MM - width) * 1000;
+      const lim = (outer ? Math.max(0.3 * width, 0.35 * depthMM) : 1.5 * width) * 1000;
+      return devFrom(p, ref) > lim + 15; // 15µm は円の近似の誤差ぶん
+    };
+    const opened = offset(offset(g, -W / 2), W / 2);
+    const thin = pieces(diff(g, opened)).filter((p) => pieceArea(p) > 100 && bad(p, opened, w));
+    const closed = offset(offset(g, GP / 2), -GP / 2);
+    const narrow = pieces(diff(closed, g)).filter((p) => pieceArea(p) > 100 && bad(p, g, gp));
+    const closedHoles = P.holes.filter((h) => offset([h.slice().reverse()], -GP / 2).length === 0);
+    const op = pieces(opened);
+    let main = null;
+    for (const p of op) if (!main || pieceArea(p) > pieceArea(main)) main = p;
+    const split = op.filter((p) => p !== main && pieceArea(p) > W * W);
+    if (!main || split.length || main.holes.length < P.holes.length) issues.push("スポークや仕切りが消える");
+    if (thin.length) issues.push(`幅${w}mm未満で消える所 ${thin.length}か所`);
+    if (narrow.length) issues.push(`すき間${gp}mm未満で埋まる所 ${narrow.length}か所`);
+    if (closedHoles.length) issues.push(`埋まる穴 ${closedHoles.length}個`);
+    return issues;
+  }
+
+  function check(d, D, nozzle, loop = false) {
+    const g = build(d, D, loop), issues = [];
+    issues.push(...checkLayer(g.base, nozzle, d.tooth.depth * D / 2, (1 - d.tooth.depth) * D / 2));
+    if (g.top) {
+      const s = d.stack;
+      issues.push(...checkLayer(g.top, nozzle, s.depth * D / 2, (s.scale - s.depth) * D / 2).map((x) => "二段目: " + x));
+    }
+    return issues;
+  }
+
+  function minSize(d, nozzle, sizes = SIZES.filter((s) => s <= 40)) {
+    if (check(d, sizes[sizes.length - 1], nozzle).length) return null;
+    let lo = 0, hi = sizes.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (check(d, sizes[mid], nozzle).length) lo = mid + 1; else hi = mid; }
+    return sizes[lo];
+  }
+
+  function thickness(D) { return D < 8 ? [1.0, 0.8] : D < 36 ? [1.6, 1.0] : [2.0, 1.0]; }
+  function grams(d, D, loop = false, tOverride = null) {
+    const g = build(d, D, loop), [t0, t2] = thickness(D), t1 = tOverride || t0;
+    const a = (x) => x.reduce((s, r) => s + area(r), 0) / 1e6; // mm²
+    return (a(g.base) * t1 + (g.top ? a(g.top) * t2 : 0)) * 1.24 / 1000;
+  }
+
+  function toSvgPath(g, scale = 1) {
+    return g.map((r) => "M" + r.map((q) => (q.X * scale).toFixed(2) + " " + (-q.Y * scale).toFixed(2)).join("L") + "Z").join("");
+  }
+
+  // 刷り上がり予想: 消える細い所(lost)と、埋まるすき間(filled)
+  function simulate(g, nozzle) {
+    const { solid: w, gap: gp } = RULES[nozzle];
+    const opened = offset(offset(g, -w * 500), w * 500);
+    const closed = offset(offset(g, gp * 500), -gp * 500);
+    return { lost: diff(g, opened), filled: diff(closed, g) };
+  }
+
+  const api = { RULES, SIZES, build, check, minSize, grams, thickness, toSvgPath, pieces, simulate };
+  if (typeof module !== "undefined") module.exports = api; else root.GearCore = api;
+})(this);
+</script>
+<script>
+const CATALOG = {"G-009":{"tooth":{"kind":"round","n":24,"depth":0.129,"frac":0.537,"tip":0.696},"rim":0.135,"hub":0.201,"web":"spokes","count":7,"width":0.128,"corner":0.033,"curve":0.875,"phase":0.4488,"fill":0.72,"hole":"round","hole_size":0.468,"soft":0.0094,"stack":null,"min_d":{"0.4":15,"0.2":8}},"G-012":{"tooth":{"kind":"block","n":9,"depth":0.211,"frac":0.477,"tip":0.51},"rim":0.121,"hub":0.266,"web":"s","count":4,"width":0.104,"corner":0.036,"curve":-0.83,"phase":0,"fill":0.852,"hole":"hex","hole_size":0.387,"soft":0.0074,"stack":null,"min_d":{"0.4":17,"0.2":9}},"G-017":{"tooth":{"kind":"trap","n":13,"depth":0.106,"frac":0.449,"tip":0.676},"rim":0.124,"hub":0.21,"web":"spokes","count":6,"width":0.103,"corner":0.025,"curve":0.792,"phase":0.5236,"fill":0.709,"hole":"round","hole_size":0.476,"soft":0.0158,"stack":null,"min_d":{"0.4":18,"0.2":9}},"G-025":{"tooth":{"kind":"trap","n":21,"depth":0.156,"frac":0.557,"tip":0.448},"rim":0.084,"hub":0.229,"web":"holes","count":5,"width":0.089,"corner":0.028,"curve":0.454,"phase":0.6283,"fill":0.896,"hole":"none","hole_size":0.357,"soft":0.0136,"stack":null,"min_d":{"0.4":17,"0.2":9}},"G-049":{"tooth":{"kind":"trap","n":9,"depth":0.179,"frac":0.437,"tip":0.496},"rim":0.173,"hub":0.304,"web":"curve","count":6,"width":0.145,"corner":0.025,"curve":-0.353,"phase":0.4488,"fill":0.817,"hole":"star","hole_size":0.41,"soft":0.0128,"stack":null,"rot":0,"min_d":{"0.4":15,"0.2":10}},"G-050":{"tooth":{"kind":"round","n":17,"depth":0.179,"frac":0.456,"tip":0.392},"rim":0.173,"hub":0.304,"web":"taper","count":4,"width":0.145,"corner":0.039,"curve":0.7,"phase":0.7854,"fill":0.907,"hole":"round","hole_size":0.366,"soft":0.0144,"stack":null,"rot":0,"min_d":{"0.4":14,"0.2":10}},"G-051":{"tooth":{"kind":"block","n":17,"depth":0.179,"frac":0.512,"tip":0.494},"rim":0.173,"hub":0.304,"web":"spokes","count":6,"width":0.145,"corner":0.029,"curve":0.546,"phase":0.3927,"fill":0.935,"hole":"round","hole_size":0.41,"soft":0.0122,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-052":{"tooth":{"kind":"ratchet","n":13,"depth":0.179,"frac":0.42,"tip":0.417},"rim":0.173,"hub":0.304,"web":"petals","count":6,"width":0.145,"corner":0.029,"curve":-0.429,"phase":0,"fill":0.911,"hole":"none","hole_size":0.408,"soft":0.0069,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-053":{"tooth":{"kind":"point","n":11,"depth":0.179,"frac":0.535,"tip":0.6},"rim":0.173,"hub":0.304,"web":"holes","count":6,"width":0.145,"corner":0.024,"curve":0.81,"phase":0.5236,"fill":0.831,"hole":"round","hole_size":0.41,"soft":0.0155,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-054":{"tooth":{"kind":"ratchet","n":17,"depth":0.179,"frac":0.554,"tip":0.495},"rim":0.173,"hub":0.304,"web":"s","count":6,"width":0.145,"corner":0.043,"curve":-0.646,"phase":0.5236,"fill":0.71,"hole":"hex","hole_size":0.383,"soft":0.0089,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-055":{"tooth":{"kind":"round","n":9,"depth":0.196,"frac":0.475,"tip":0.46},"rim":0.173,"hub":0.304,"web":"star","count":6,"width":0.145,"corner":0.042,"curve":-0.392,"phase":0,"fill":0.727,"hole":"round","hole_size":0.41,"soft":0.0101,"stack":null,"rot":0,"min_d":{"0.4":15,"0.2":10}},"G-056":{"tooth":{"kind":"trap","n":14,"depth":0.179,"frac":0.49,"tip":0.568},"rim":0.173,"hub":0.304,"web":"s","count":3,"width":0.145,"corner":0.025,"curve":0.735,"phase":0,"fill":0.916,"hole":"star","hole_size":0.41,"soft":0.0068,"stack":null,"rot":0,"min_d":{"0.4":15,"0.2":10}},"G-057":{"tooth":{"kind":"point","n":10,"depth":0.179,"frac":0.494,"tip":0.687},"rim":0.173,"hub":0.304,"web":"spokes","count":6,"width":0.145,"corner":0.024,"curve":0.634,"phase":0,"fill":0.948,"hole":"round","hole_size":0.41,"soft":0.0065,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-058":{"tooth":{"kind":"block","n":12,"depth":0.179,"frac":0.476,"tip":0.596},"rim":0.173,"hub":0.304,"web":"petals","count":6,"width":0.145,"corner":0.039,"curve":-0.504,"phase":0.3927,"fill":0.876,"hole":"star","hole_size":0.41,"soft":0.0115,"stack":null,"rot":0,"min_d":{"0.4":15,"0.2":10}},"G-059":{"tooth":{"kind":"block","n":17,"depth":0.179,"frac":0.555,"tip":0.612},"rim":0.173,"hub":0.304,"web":"taper","count":3,"width":0.145,"corner":0.022,"curve":0.729,"phase":0,"fill":0.89,"hole":"round","hole_size":0.402,"soft":0.0114,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-060":{"tooth":{"kind":"point","n":12,"depth":0.179,"frac":0.549,"tip":0.586},"rim":0.173,"hub":0.304,"web":"curve","count":6,"width":0.145,"corner":0.032,"curve":0.797,"phase":0.3927,"fill":0.847,"hole":"round","hole_size":0.392,"soft":0.0123,"stack":null,"rot":0,"min_d":{"0.4":15,"0.2":10}},"G-061":{"tooth":{"kind":"round","n":17,"depth":0.179,"frac":0.472,"tip":0.621},"rim":0.173,"hub":0.304,"web":"curve","count":6,"width":0.145,"corner":0.021,"curve":0.857,"phase":0,"fill":0.863,"hole":"round","hole_size":0.378,"soft":0.0114,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-062":{"tooth":{"kind":"trap","n":9,"depth":0.179,"frac":0.555,"tip":0.642},"rim":0.173,"hub":0.304,"web":"taper","count":4,"width":0.145,"corner":0.02,"curve":-0.749,"phase":0.7854,"fill":0.898,"hole":"round","hole_size":0.371,"soft":0.0152,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-063":{"tooth":{"kind":"ratchet","n":17,"depth":0.179,"frac":0.444,"tip":0.59},"rim":0.173,"hub":0.304,"web":"spokes","count":6,"width":0.145,"corner":0.025,"curve":-0.567,"phase":0.4488,"fill":0.898,"hole":"square","hole_size":0.41,"soft":0.0077,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-064":{"tooth":{"kind":"trap","n":14,"depth":0.179,"frac":0.433,"tip":0.637},"rim":0.173,"hub":0.304,"web":"petals","count":5,"width":0.145,"corner":0.04,"curve":-0.382,"phase":0.6283,"fill":0.807,"hole":"none","hole_size":0.527,"soft":0.0138,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-065":{"tooth":{"kind":"round","n":11,"depth":0.179,"frac":0.485,"tip":0.407},"rim":0.173,"hub":0.304,"web":"s","count":5,"width":0.145,"corner":0.045,"curve":0.48,"phase":0,"fill":0.762,"hole":"hex","hole_size":0.41,"soft":0.0132,"stack":null,"rot":0,"min_d":{"0.4":12,"0.2":10}},"G-066":{"tooth":{"kind":"ratchet","n":17,"depth":0.179,"frac":0.544,"tip":0.359},"rim":0.173,"hub":0.304,"web":"taper","count":5,"width":0.145,"corner":0.031,"curve":0.739,"phase":0,"fill":0.883,"hole":"none","hole_size":0.582,"soft":0.0092,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}},"G-067":{"tooth":{"kind":"block","n":17,"depth":0.179,"frac":0.456,"tip":0.549},"rim":0.173,"hub":0.304,"web":"curve","count":4,"width":0.145,"corner":0.041,"curve":0.607,"phase":0,"fill":0.731,"hole":"round","hole_size":0.41,"soft":0.0063,"stack":null,"rot":0,"min_d":{"0.4":14,"0.2":10}},"G-068":{"tooth":{"kind":"round","n":17,"depth":0.179,"frac":0.567,"tip":0.655},"rim":0.173,"hub":0.304,"web":"petals","count":6,"width":0.145,"corner":0.029,"curve":-0.38,"phase":0.4488,"fill":0.842,"hole":"hex","hole_size":0.41,"soft":0.009,"stack":null,"rot":0,"min_d":{"0.4":13,"0.2":10}}};
+const GC = window.GearCore;
+const $ = (s) => document.querySelector(s);
+
+// ---------- 保存(この端末だけ) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("gear-" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("gear-" + k, JSON.stringify(v)); } catch (e) {} },
+};
+let order = store.get("order", []);
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 1800); }
+
+// ---------- 値段とルール ----------
+const COLORS = ["黒", "ダークグレー", "白", "金色", "相談"];
+let lastColor = store.get("color", "黒");
+function fillColors() {
+  for (const el of document.querySelectorAll(".color-sel")) { el.innerHTML = COLORS.map((c) => `<option>${c}</option>`).join(""); el.value = lastColor; }
+}
+const PRICES = [[19, 50], [29, 60], [39, 80], [49, 100], [59, 130], [69, 160]]; // [この外径まで, 1個の値段]
+const priceFor = (D) => { for (const [mx, p] of PRICES) if (D <= mx) return p; return null; }; // 70mm〜は相談
+const yen = (v) => v == null ? "相談" : v.toLocaleString("ja-JP") + "円";
+const MIN_D = 10; // 受ける最小の外径
+// min: {"0.4": n|null, "0.2": n|null}
+function judge(min0, D) {
+  const min = { "0.4": min0["0.4"] == null ? null : Math.max(MIN_D, min0["0.4"]), "0.2": min0["0.2"] == null ? null : Math.max(MIN_D, min0["0.2"]) };
+  if (min["0.4"] != null && D >= min["0.4"]) return { cls: "ok", nozzle: "0.4", label: "作れます" };
+  if (min["0.2"] != null && D >= min["0.2"]) return { cls: "fine", nozzle: "0.2", label: "細ノズル" };
+  const from = min["0.2"] ?? min["0.4"];
+  return { cls: "ng", nozzle: null, label: from ? from + "mmから" : "作れません", from };
+}
+const thick = (D) => (D < 36 ? 1.6 : 2);
+
+// ---------- 描画 ----------
+const pathCache = new Map();
+function gearPaths(key, d, D, loop) {
+  const k = key + "|" + D + "|" + (loop ? 1 : 0);
+  if (pathCache.has(k)) return pathCache.get(k);
+  const g = GC.build(d, D, loop);
+  const v = { base: GC.toSvgPath(g.base, 0.001), top: g.top ? GC.toSvgPath(g.top, 0.001) : null, g };
+  if (pathCache.size > 400) pathCache.clear();
+  pathCache.set(k, v);
+  return v;
+}
+function gearSvg(p, R, extra = "") {
+  return `<svg viewBox="${-R} ${-R} ${2 * R} ${2 * R}" ${extra}><path d="${p.base}" fill="var(--brass)" fill-rule="evenodd" stroke="var(--brass-edge)" stroke-width="${R * 0.006}"/>` +
+    (p.top ? `<path d="${p.top}" fill="var(--brass-top)" fill-rule="evenodd" stroke="var(--brass-edge)" stroke-width="${R * 0.006}"/>` : "") + `</svg>`;
+}
+function drawStage(box, d, D, loop, real, sim) {
+  const p = gearPaths(d.__key || JSON.stringify(d), d, D, loop);
+  const R = D / 2 * 1.06 + (loop ? 4 : 0);
+  let extra = "";
+  if (sim) {
+    const s0 = GC.simulate(p.g.base, sim);
+    extra = `<path d="${GC.toSvgPath(s0.lost, 0.001)}" fill="var(--lost)" fill-rule="evenodd"/><path d="${GC.toSvgPath(s0.filled, 0.001)}" fill="var(--filled)" fill-rule="evenodd"/>`;
+  }
+  const size = Math.min(box.clientWidth || 320, 420);
+  const step = D <= 20 ? 1 : D <= 50 ? 5 : 10, lim = Math.ceil(R / step) * step;
+  let grid = "";
+  for (let v = -lim; v <= lim + 1e-9; v += step) {
+    const major = Math.abs(Math.round(v / step) % (step === 1 ? 5 : 2)) === 0;
+    grid += `<line x1="${v}" y1="${-lim}" x2="${v}" y2="${lim}"/><line x1="${-lim}" y1="${v}" x2="${lim}" y2="${v}"${major ? ' class="mj"' : ""}/>`;
+  }
+  const g = `<g stroke="var(--line)" stroke-width="${R * 0.004}">${grid}</g>`;
+  box.innerHTML = gearSvg(p, R, `width="${size}" height="${size}"`).replace(/(<svg[^>]*>)/, "$1" + g).replace("</svg>", extra + "</svg>");
+  return step;
+}
+
+// ---------- カタログ ----------
+const groups = [
+  { prefix: "G", title: "カタログ", sub: "どれも外径15mm前後からきれいに作れます" },
+];
+const catIds = Object.keys(CATALOG).filter((id) => !CATALOG[id].stack && (CATALOG[id].min_d["0.2"] != null || CATALOG[id].min_d["0.4"] != null)); // 二段目つきは当面出さない
+catIds.forEach((id) => (CATALOG[id].__key = id));
+const snap5 = (v) => Math.min(70, Math.max(10, Math.round(v / 5) * 5)); // 外径は5mm刻み
+let catD = snap5(store.get("catD", 15));
+
+function buildCatalog() {
+  const host = $("#catGroups");
+  host.innerHTML = groups.map((g) => `<div class="group-title"><h2>${g.title}</h2><span>${g.sub}</span></div><div class="grid" id="grid-${g.prefix}"></div>`).join("");
+  for (const id of catIds) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "card"; b.dataset.id = id;
+    b.innerHTML = `<div class="pic"></div><div class="row"><span class="id">${id}</span></div>`;
+    b.addEventListener("click", () => openDetail(id));
+    $("#grid-" + id[0]).appendChild(b);
+  }
+  // 絵は少しずつ描く(最初の表示を待たせないため)
+  const todo = catIds.slice();
+  (function step() {
+    const t0 = performance.now();
+    while (todo.length && performance.now() - t0 < 30) {
+      const id = todo.shift();
+      const p = gearPaths(id, CATALOG[id], 40, false);
+      document.querySelector(`.card[data-id="${id}"] .pic`).innerHTML = gearSvg(p, 21.5);
+    }
+    if (todo.length) setTimeout(step, 0);
+    else $("#brandGear").setAttribute("d", gearPaths("G-009", CATALOG["G-009"], 22, false).base);
+  })();
+  updateCatalog();
+}
+function updateCatalog() {
+  $("#catSize").value = catD;
+  $("#catSizeOut").innerHTML = `${catD}<small> mm</small>`;
+  let n = 0;
+  for (const card of document.querySelectorAll(".card")) {
+    const ok = judge(CATALOG[card.dataset.id].min_d, catD).cls !== "ng";
+    card.hidden = !ok; n += ok;
+  }
+  $("#catCount").textContent = (n ? `1個 ${yen(priceFor(catD))}・` : "") + (n ? `外径${catD}mmで作れる形 ${n}種類` : `外径${catD}mmで作れる形はありません。もう少し大きくしてください`);
+  for (const c of document.querySelectorAll("#sizeChips .chip")) c.setAttribute("aria-pressed", String(+c.dataset.v === catD));
+  store.set("catD", catD);
+}
+$("#sizeChips").innerHTML = [10, 15, 20, 25, 30, 40, 50, 70].map((v) => `<button type="button" class="chip num" data-v="${v}">${v}mm</button>`).join("");
+$("#sizeChips").addEventListener("click", (e) => { const v = e.target.dataset.v; if (v) { catD = +v; updateCatalog(); } });
+$("#catSize").addEventListener("input", (e) => { catD = +e.target.value; updateCatalog(); });
+
+// ---------- 詳細 ----------
+let dt = { id: null, D: 15 };
+function openDetail(id) {
+  const d = CATALOG[id], lo = minFor(d.min_d);
+  const lo5 = Math.ceil(lo / 5) * 5;
+  dt = { id, D: Math.max(catD, lo5) };
+  $("#dtSize").min = lo5;
+  $("#dtTitle").textContent = id;
+  $("#dtSize").value = dt.D; $("#dtQty").value = 1; $("#dtColor").value = lastColor; dt.t = null; $("#dtThick").value = "";
+  $("#detail").showModal();
+  renderDetail();
+}
+function minFor(m) { return Math.max(MIN_D, m["0.2"] ?? m["0.4"] ?? 999); } // 作れる一番小さい外径
+function verdictHtml(j, D) {
+  return `<b>この形は外径${D}mmだと模様がつぶれます</b><span>${j.from ? "外径" + Math.max(MIN_D, j.from) + "mm以上にするか、" : ""}線を太く・模様の数を少なくしてください。</span>`;
+}
+function factsHtml(d, D, t, j) {
+  const tt = t || thick(D);
+  return `<dt>厚さ</dt><dd class="num">${tt}mm${t ? "" : "(おすすめ)"}${d.stack ? " + 二段目 " + GC.thickness(D)[1] + "mm" : ""}</dd>`;
+}
+function renderDetail() {
+  $("#dtPrice").textContent = "1個 " + yen(priceFor(dt.D));
+  const d = CATALOG[dt.id], loop = false, j = judge(d.min_d, dt.D);
+  $("#dtSizeOut").innerHTML = `${dt.D}<small> mm</small>`;
+  const st = drawStage($("#dtView"), d, dt.D, loop, false, null);
+  $("#dtScale").textContent = `方眼1マス = ${st}mm`;
+  $("#dtThick").options[0].text = `おすすめ(${thick(dt.D)}mm)`;
+}
+$("#dtSize").addEventListener("input", (e) => { dt.D = +e.target.value; renderDetail(); });
+$("#dtThick").addEventListener("change", (e) => { dt.t = e.target.value ? +e.target.value : null; renderDetail(); });
+$("#dtClose").addEventListener("click", () => $("#detail").close());
+$("#dtAdd").addEventListener("click", () => {
+  const d = CATALOG[dt.id], j = judge(d.min_d, dt.D);
+  lastColor = $("#dtColor").value; store.set("color", lastColor);
+  addOrder({ kind: "cat", id: dt.id, name: dt.id, D: dt.D, color: lastColor, t: dt.t || thick(dt.D), qty: Math.max(1, +$("#dtQty").value || 1), nozzle: j.nozzle, stack: !!d.stack });
+  $("#detail").close();
+});
+$("#dtEdit").addEventListener("click", () => { $("#detail").close(); loadDesign(CATALOG[dt.id], dt.id); mk.D = dt.D; location.hash = "make"; renderMake(true); });
+
+// ---------- 形をつくる ----------
+const OPTS = {
+  tooth: [["trap", "台形"], ["round", "丸"], ["point", "とがり"], ["block", "四角"], ["ratchet", "のこぎり"], ["hook", "がんぎ車"]],
+  web: [["solid", "なし(板)"], ["spokes", "スポーク"], ["curve", "カーブ"], ["s", "S字"], ["taper", "先細り"], ["holes", "丸穴"], ["semi", "半円の窓"], ["petals", "花びら"], ["star", "星"], ["double", "二重の輪"]],
+  hole: [["none", "なし"], ["round", "丸"], ["square", "四角"], ["hex", "六角"], ["star", "星"], ["cross", "十字"]],
+  stack: [["", "なし"], ["trap", "台形"], ["round", "丸"], ["block", "四角"]],
+};
+// [キー, 名前, 最小, 最大, 刻み, 表示の倍率, 単位, 使う条件]
+// お客さん向けに、目に見えて変わる9つだけ。ほかの値(歯の幅・角の丸みなど)はもとの形・おまかせのまま
+const SLIDERS = [
+  ["歯", [
+    ["tooth.kind", "歯の形", "select:tooth"],
+    ["tooth.n", "歯の数", 5, 36, 1, 1, "枚"],
+    ["tooth.depth", "歯の高さ", 0.06, 0.3, 0.005, 100, "%"],
+  ]],
+  ["中の模様", [
+    ["web", "模様", "select:web"],
+    ["count", "数", 2, 12, 1, 1, "", (d) => d.web !== "solid"],
+    ["width", "線の太さ", 0.05, 0.2, 0.005, 100, "%", (d) => ["spokes", "curve", "s", "taper", "double", "semi", "star", "petals"].includes(d.web)],
+    ["rim", "外側の輪の太さ", 0.05, 0.25, 0.005, 100, "%"],
+  ]],
+  ["中心", [
+    ["hole", "中心の穴", "select:hole"],
+    ["hole_size", "穴の大きさ", 0.2, 0.75, 0.01, 100, "%", (d) => d.hole !== "none"],
+  ]],
+];
+const getK = (o, k) => k.split(".").reduce((a, b) => (a == null ? a : a[b]), o);
+function setK(o, k, v) { const ks = k.split("."); let a = o; for (let i = 0; i < ks.length - 1; i++) a = a[ks[i]]; a[ks[ks.length - 1]] = v; }
+
+let mk = { d: null, key: 0, D: snap5(store.get("mkD", 20)), min: null, t: null };
+function clean(d) {
+  const c = JSON.parse(JSON.stringify(d));
+  delete c.min_d; delete c.min_s; delete c.__key;
+  c.stack = null; // 二段目は当面なし
+  c.rot = c.rot || 0;
+  return c;
+}
+function loadDesign(d, from) {
+  mk.d = clean(d); mk.min = null;
+  if (from && CATALOG[from]) $("#mkBase").value = from;
+  buildControls();
+}
+function buildControls() {
+  const d = mk.d, host = $("#mkControls");
+  host.innerHTML = "";
+  SLIDERS.forEach(([title, items], gi) => {
+    const fs = document.createElement("fieldset");
+    fs.innerHTML = `<legend>${title}</legend>`;
+    items.forEach((it, ii) => {
+      const [key, label] = it, id = `mk-${gi}-${ii}`;
+      const lab = document.createElement("label"); lab.className = "field";
+      if (typeof it[2] === "string") {
+        let opts = OPTS[it[2].split(":")[1]];
+        // カタログの形に、選択肢から外した歯(こぶ・スプロケット)が使われているときは、その形のときだけ出す
+        if (key === "tooth.kind" && !opts.some(([v]) => v === d.tooth.kind)) opts = opts.concat([[d.tooth.kind, { scallop: "こぶ", sprocket: "スプロケット" }[d.tooth.kind] || d.tooth.kind]]);
+        const cur = key === "stack.kind" ? (d.stack ? d.stack.kind : "") : getK(d, key);
+        lab.innerHTML = `<span>${label}</span><select id="${id}">${opts.map(([v, n]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${n}</option>`).join("")}</select>`;
+        lab.querySelector("select").addEventListener("change", (e) => {
+          const v = e.target.value;
+          if (key === "stack.kind") {
+            if (!v) d.stack = null;
+            else { const sc = d.stack ? d.stack.scale : Math.max(d.hub + 0.12, 0.45); d.stack = { kind: v, n: d.stack ? d.stack.n : 9, depth: +(sc * 0.24).toFixed(3), frac: 0.5, tip: 0.55, scale: sc }; }
+          } else {
+            setK(d, key, v);
+            if (key === "web" && v !== "solid" && !d.count) d.count = 5;
+          }
+          changed(true);
+        });
+      } else {
+        const [, , mn, mx, st, mul, unit, cond] = it;
+        if (cond && !cond(d)) return;
+        const v = getK(d, key);
+        lab.innerHTML = `<span>${label}<output class="num"></output></span><input type="range" id="${id}" min="${mn}" max="${mx}" step="${st}" value="${v}">`;
+        const out = lab.querySelector("output"), inp = lab.querySelector("input");
+        const show = () => { const x = +inp.value * mul; out.textContent = (Number.isInteger(x) ? x : x.toFixed(mul >= 100 ? 1 : 2)) + unit; };
+        show();
+        inp.addEventListener("input", () => {
+          let x = +inp.value;
+          if (key === "stack.scale") { d.stack.depth = +(x * 0.24).toFixed(3); }
+          setK(d, key, x); show(); changed(false);
+        });
+        inp.addEventListener("change", () => changed(false, true));
+      }
+      fs.appendChild(lab);
+    });
+    host.appendChild(fs);
+  });
+}
+let judgeTimer = null, judgeToken = 0;
+function changed(rebuild, released) {
+  mk.key++; mk.min = null;
+  if (rebuild) buildControls();
+  renderMake(false);
+  clearTimeout(judgeTimer);
+  judgeTimer = setTimeout(runJudge, released ? 50 : 450);
+}
+function runJudge() {
+  const token = ++judgeToken, d = mk.d, D = mk.D;
+  setTimeout(() => {
+    if (token !== judgeToken) return;
+    const r = {};
+    for (const nz of ["0.4", "0.2"]) r[nz] = GC.check(d, D, nz).length === 0;
+    mk.ok = r; mk.okD = D;
+    renderMake(false);
+    if (r["0.4"] || r["0.2"]) return;
+    // 作れないときだけ、作れる最小の外径を調べる(少し時間がかかる)
+    setTimeout(() => {
+      if (token !== judgeToken) return;
+      const m = {};
+      for (const nz of ["0.4", "0.2"]) m[nz] = GC.minSize(d, nz, [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70]);
+      if (token !== judgeToken) return;
+      m.done = true; mk.min = m; renderMake(false);
+    }, 30);
+  }, 20);
+}
+function mkJudge() {
+  if (!mk.ok || mk.okD !== mk.D) return null;
+  if (mk.ok["0.4"]) return { cls: "ok", nozzle: "0.4" };
+  if (mk.ok["0.2"]) return { cls: "fine", nozzle: "0.2" };
+  return { cls: "ng", nozzle: null, from: mk.min ? (mk.min["0.2"] ?? mk.min["0.4"]) : null };
+}
+function renderMake(fromNav) {
+  if (!mk.d) loadDesign(CATALOG["G-009"], "G-009");
+  $("#mkSize").value = mk.D; $("#mkSizeOut").innerHTML = `${mk.D}<small> mm</small>`;
+  const loop = false, j = mkJudge();
+  mk.d.__key = "mk" + mk.key;
+  const st = drawStage($("#mkView"), mk.d, mk.D, loop, false, $("#mkSim").checked ? (j && j.nozzle === "0.4" ? "0.4" : "0.2") : null);
+  delete mk.d.__key;
+  $("#mkScale").textContent = `方眼1マス = ${st}mm`;
+  $("#mkPrice").textContent = "1個 " + yen(priceFor(mk.D));
+  const v = $("#mkVerdict");
+  v.hidden = !j || j.cls !== "ng";
+  if (!v.hidden) { v.className = "verdict ng"; v.innerHTML = verdictHtml(j, mk.D); }
+  $("#mkThick").options[0].text = `おすすめ(${thick(mk.D)}mm)`;
+  $("#mkAdd").disabled = !j || !j.nozzle;
+  $("#mkAdd").textContent = j ? "注文リストに入れる" : "確認しています…";
+  store.set("mkD", mk.D);
+  if (fromNav) { clearTimeout(judgeTimer); judgeTimer = setTimeout(runJudge, 50); }
+}
+$("#mkBase").innerHTML = `<option value="">(自分の形)</option>` + catIds.map((id) => `<option value="${id}">${id}</option>`).join("");
+$("#mkBase").addEventListener("change", (e) => { if (!e.target.value) return; loadDesign(CATALOG[e.target.value], e.target.value); changed(false, true); });
+$("#mkSize").addEventListener("input", (e) => { mk.D = +e.target.value; mk.ok = null; renderMake(false); clearTimeout(judgeTimer); judgeTimer = setTimeout(runJudge, 400); });
+for (const id of ["#mkSim"]) $(id).addEventListener("change", () => renderMake(false));
+$("#mkThick").addEventListener("change", (e) => { mk.t = e.target.value ? +e.target.value : null; renderMake(false); });
+$("#mkRandomUnused")?.addEventListener("click", () => {
+  const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const kinds = ["trap", "trap", "round", "round", "block", "point", "scallop", "sprocket", "ratchet"];
+  const webs = ["spokes", "spokes", "curve", "s", "taper", "holes", "semi", "star", "double", "petals"];
+  const D = mk.D, small = D < 12;
+  const d = {
+    tooth: { kind: pick(kinds), n: Math.round(small ? R(6, 10) : R(9, Math.min(28, D * 0.9))), depth: +R(0.1, 0.2).toFixed(3), frac: +R(0.44, 0.56).toFixed(3), tip: +R(0.4, 0.7).toFixed(3) },
+    rim: +R(0.09, 0.15).toFixed(3), hub: +R(0.17, 0.28).toFixed(3), web: small ? pick(["solid", "holes"]) : pick(webs), count: 0,
+    width: +R(0.09, 0.13).toFixed(3), corner: +R(0.02, 0.05).toFixed(3), curve: +((Math.random() < 0.5 ? -1 : 1) * R(0.4, 0.9)).toFixed(3),
+    phase: 0, fill: +R(0.7, 0.92).toFixed(3), hole: pick(["round", "round", "hex", "square", "none"]), hole_size: +R(0.35, 0.55).toFixed(3),
+    soft: +R(0.006, 0.014).toFixed(4), stack: null, rot: 0,
+  };
+  d.count = d.web === "solid" ? 0 : Math.round(R(3, d.web === "holes" ? 7 : 8));
+  mk.d = d; buildControls(); changed(false, true);
+});
+$("#mkAdd").addEventListener("click", () => {
+  const j = mkJudge(); if (!j || !j.nozzle) return;
+  lastColor = $("#mkColor").value; store.set("color", lastColor);
+  addOrder({ kind: "custom", name: $("#mkName").value.trim() || "オリジナル", design: clean(mk.d), D: mk.D, color: lastColor, t: mk.t || thick(mk.D), qty: Math.max(1, +$("#mkQty").value || 1), nozzle: j.nozzle, stack: !!mk.d.stack });
+  const n = $("#mkName").value.match(/^(.*?)(\d+)$/);
+  if (n) $("#mkName").value = n[1] + (+n[2] + 1);
+});
+$("#mkExport").addEventListener("click", () => { $("#mkCode").value = shapeCode(clean(mk.d)); $("#mkCode").select(); });
+$("#mkImport").addEventListener("click", () => {
+  const txt = $("#mkCode").value.trim(), m = txt.match(/\[([^\]]+)\]/);
+  try {
+    const d = parseShape(m ? m[1] : txt);
+    loadDesign(d); $("#mkBase").value = ""; changed(false, true); toast("形を読み込みました");
+  } catch (e) { toast("読み込めませんでした。[ ] の中の記号をそのまま貼ってください"); }
+});
+
+// ---------- おまかせ(gear_gen の random_design / fit_to_size / mutate と同じ考え方) ----------
+const rnd = (a, b) => a + Math.random() * (b - a), irnd = (a, b) => Math.floor(rnd(a, b + 1));
+const choose = (a) => a[Math.floor(Math.random() * a.length)];
+function pickW(w) { const ks = Object.keys(w), tot = ks.reduce((s, k) => s + w[k], 0); let r = Math.random() * tot; for (const k of ks) { r -= w[k]; if (r <= 0) return k; } return ks[0]; }
+const W = {
+  tooth: { trap: 3, round: 3, point: 1, block: 1.5, ratchet: 1, hook: 1 },
+  web: { spokes: 4, curve: 2, s: 1, taper: 1.5, holes: 2, petals: 1.5, star: 1, double: 1.2, semi: 1.3, solid: 0.6 },
+  hole: { round: 4, none: 1, square: 1, hex: 1.5, star: 1, cross: 1 },
+  toothS: { trap: 3, round: 3, block: 2 },
+  webS: { solid: 3, holes: 2.5, spokes: 2, taper: 1, star: 0.8, curve: 0.5 },
+  holeS: { round: 4, square: 1, hex: 1.5, star: 1, cross: 1 },
+};
+const COUNT = { spokes: [3, 8], curve: [4, 8], s: [3, 6], taper: [3, 6], holes: [4, 9], petals: [5, 9], star: [4, 8], double: [4, 8], semi: [3, 10], solid: [0, 0] };
+const r3 = (x) => +x.toFixed(3);
+function randomTooth(small, kind) {
+  kind = kind || pickW(small ? W.toothS : W.tooth);
+  const n = small ? irnd(6, 10) : ({ hook: irnd(14, 24), ratchet: irnd(12, 24), scallop: irnd(8, 16), sprocket: irnd(10, 22) }[kind] ?? irnd(8, 30));
+  let depth = small ? rnd(0.15, 0.24) : rnd(0.08, 0.18) + (n < 12 ? 0.04 : 0);
+  if (kind === "hook" || kind === "ratchet") depth = rnd(0.12, 0.2);
+  return { kind, n, depth: r3(depth), frac: r3(rnd(0.42, 0.58)), tip: r3(rnd(0.35, 0.7)) };
+}
+function randomDesign(small) {
+  const d = { tooth: randomTooth(small) };
+  d.rim = r3(small ? rnd(0.12, 0.2) : rnd(0.08, 0.15));
+  d.hub = r3(small ? rnd(0.22, 0.34) : rnd(0.13, 0.28));
+  d.web = pickW(small ? W.webS : W.web);
+  let [lo, hi] = COUNT[d.web];
+  if (small) { hi = Math.min(hi, 5); lo = Math.min(lo, hi); }
+  d.count = hi ? irnd(lo, hi) : 0;
+  d.width = r3(small ? rnd(0.11, 0.16) : rnd(0.075, 0.13));
+  d.corner = r3(rnd(0.02, 0.05));
+  d.curve = r3(choose([-1, 1]) * rnd(0.35, 0.9));
+  d.phase = d.count ? +choose([0, Math.PI / Math.max(1, d.count)]).toFixed(4) : 0;
+  d.fill = r3(rnd(0.7, 0.95));
+  d.hole = pickW(small ? W.holeS : W.hole);
+  d.hole_size = r3(rnd(0.35, 0.6));
+  d.soft = +rnd(0.006, 0.016).toFixed(4);
+  d.stack = null; d.rot = 0;
+  if (false) { // 二段目は当面なし
+    const st = randomTooth(false, choose(["trap", "round", "block"]));
+    st.n = irnd(7, 12); st.scale = r3(Math.max(d.hub + 0.12, rnd(0.36, 0.52))); st.depth = r3(st.scale * rnd(0.2, 0.28));
+    d.stack = st;
+  }
+  return d;
+}
+function fitToSize(d, D, nozzle) {
+  const { solid: w, gap: gp } = GC.RULES[nozzle], R = D / 2, rs = w / R * 1.15, rg = gp / R * 1.15, t = d.tooth;
+  t.n = Math.max(5, Math.min(t.n, Math.floor(Math.PI * D / ((w + gp) * 1.45))));
+  t.depth = r3(Math.max(t.depth, Math.min(0.3, rs * 1.3)));
+  d.rim = r3(Math.max(d.rim, rs * 1.25));
+  d.width = r3(Math.max(d.width, rs * 1.05));
+  d.hub = r3(Math.max(d.hub, rs * 2.2));
+  if (d.hole !== "none") d.hole_size = r3(Math.min(d.hole_size, Math.max(0.15, 1 - rs * 1.3 / d.hub)));
+  if (d.web !== "solid") {
+    const ri = 1 - t.depth - d.rim, rm = (ri + d.hub) / 2, kmax = Math.floor(2 * Math.PI * rm / ((d.width + rg) * 1.6));
+    if (kmax < 2) { d.web = "solid"; d.count = 0; }
+    else { const lo = ["spokes", "taper", "curve", "s"].includes(d.web) ? 3 : 2; d.count = Math.max(Math.min(lo, kmax), Math.min(d.count, kmax)); }
+  }
+  if (d.stack) {
+    const st = d.stack;
+    st.n = Math.max(5, Math.min(st.n, Math.floor(Math.PI * D * st.scale / ((w + gp) * 1.45))));
+    st.depth = r3(Math.max(st.depth, rs * 1.3));
+  }
+  return d;
+}
+function mutate(base) {
+  const d = clean(base), j = (x, f = 0.22) => x * (1 + rnd(-f, f));
+  d.tooth.n = Math.max(5, Math.round(j(d.tooth.n, 0.25)));
+  for (const k of ["depth", "frac", "tip"]) d.tooth[k] = r3(j(d.tooth[k], 0.18));
+  d.tooth.frac = Math.min(0.65, Math.max(0.35, d.tooth.frac));
+  for (const k of ["rim", "hub", "width", "fill", "hole_size"]) d[k] = r3(j(d[k], 0.18));
+  d.fill = Math.min(1, d.fill); d.hole_size = Math.min(0.75, d.hole_size);
+  d.curve = r3(Math.max(-1, Math.min(1, j(d.curve, 0.3))));
+  if (d.count) d.count = Math.max(2, Math.round(j(d.count, 0.3)));
+  d.rot = Math.round(rnd(0, 60));
+  if (Math.random() < 0.2) d.tooth.kind = pickW(W.tooth);
+  if (Math.random() < 0.15) { d.web = pickW(W.web); if (d.web !== "solid" && !d.count) d.count = 5; }
+  if (Math.random() < 0.15) d.hole = pickW(W.hole);
+  return d;
+}
+let ideaToken = 0;
+function makeIdeas(similar) {
+  const token = ++ideaToken, D = mk.D, onlyStd = false, grid = $("#idGrid");
+  const base = clean(mk.d), small = D < 14;
+  grid.innerHTML = ""; let found = 0, tries = 0;
+  $("#idReset").hidden = false;
+  const st = $("#idStatus");
+  for (const b of [$("#idRandom"), $("#idSimilar")]) b.disabled = true;
+  const done = () => { for (const b of [$("#idRandom"), $("#idSimilar")]) b.disabled = false; st.textContent = found ? `外径${D}mmで作れる案が${found}個見つかりました(${tries}案を試しました)` : "見つかりませんでした。外径を大きくするか、もう一度試してください"; };
+  (function step() {
+    if (token !== ideaToken) return;
+    const t0 = performance.now();
+    while (found < 12 && tries < 80 && performance.now() - t0 < 120) {
+      tries++;
+      let d = similar ? mutate(base) : randomDesign(small);
+      d = fitToSize(d, D, "0.4");
+      let nozzle = null;
+      try {
+        if (!GC.check(d, D, "0.4").length) nozzle = "0.4";
+        else if (!onlyStd) { const d2 = fitToSize(JSON.parse(JSON.stringify(d)), D, "0.2"); if (!GC.check(d2, D, "0.2").length) { d = d2; nozzle = "0.2"; } }
+      } catch (e) { nozzle = null; }
+      if (!nozzle) continue;
+      found++;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "idea";
+      const p = gearPaths("idea" + token + "-" + found, d, 40, false);
+      b.innerHTML = gearSvg(p, 21.5);
+      b.addEventListener("click", () => { loadDesign(d); $("#mkBase").value = ""; changed(false, true); document.querySelector("#view-make .stage").scrollIntoView({ behavior: "smooth", block: "start" }); });
+      grid.appendChild(b);
+    }
+    st.textContent = `探しています… ${found}/12`;
+    if (found < 12 && tries < 80) setTimeout(step, 0); else done();
+  })();
+}
+$("#idRandom").addEventListener("click", () => makeIdeas(false));
+$("#idReset").addEventListener("click", () => {
+  ideaToken++; $("#idGrid").innerHTML = ""; $("#idStatus").textContent = ""; $("#idReset").hidden = true;
+  for (const b of [$("#idRandom"), $("#idSimilar")]) b.disabled = false;
+});
+$("#idSimilar").addEventListener("click", () => makeIdeas(true));
+
+
+// ---------- 注文リスト ----------
+function addOrder(item) {
+  item.uid = Date.now() + Math.random();
+  order.push(item); saveOrder(); renderOrder();
+  toast(`${item.name} ${item.D}mm ×${item.qty} を注文リストに入れました`);
+}
+function saveOrder() { store.set("order", order); }
+function itemDesign(it) { return it.kind === "cat" ? CATALOG[it.id] : it.design; }
+const subText = (it) => { const p = priceFor(it.D); return p == null ? "相談" : yen(p * it.qty); };
+function orderTotal() {
+  const ask = order.some((it) => priceFor(it.D) == null);
+  return yen(order.reduce((s, it) => s + (priceFor(it.D) || 0) * it.qty, 0)) + (ask ? "+相談" : "");
+}
+function renderOrder() {
+  const c = $("#orderCount"), n = order.length;
+  c.hidden = !n; c.textContent = n;
+  const rows = $("#orderRows");
+  if (!n) rows.innerHTML = `<tr><td colspan="4" class="empty">まだ何も入っていません。カタログか「形をつくる」から入れてください。</td></tr>`;
+  else rows.innerHTML = order.map((it, i) => {
+    const p = gearPaths(it.kind === "cat" ? it.id : "o" + it.uid, itemDesign(it), 40, false);
+    return `<tr><td>${gearSvg(p, 21.5)}</td><td><b>${it.name}</b><br><span class="note num">${it.D}mm・厚さ${it.t || thick(it.D)}mm${it.kind === "custom" ? "・オリジナル" : ""}</span><br><select class="row-color" data-ci="${i}" aria-label="色">${COLORS.map((c) => `<option ${c === (it.color || "黒") ? "selected" : ""}>${c}</option>`).join("")}</select></td>
+      <td class="r"><input type="number" class="qty num" min="1" value="${it.qty}" data-i="${i}" aria-label="個数"><br><span class="note num sub" data-si="${i}">${subText(it)}</span></td>
+      <td><button class="chip" type="button" data-del="${i}">削除</button></td></tr>`;
+  }).join("");
+  const q = order.reduce((s, it) => s + it.qty, 0);
+  $("#orderQty").innerHTML = `${q}個<br>${orderTotal()}`;
+  refreshText();
+}
+// ---------- 注文の文字(1行1品。オリジナルの形は [ ] の中に短い記号) ----------
+// 記号の例: [r24.129.537.696|135.201|sp7.128.33.875.449.720|o468|94.0]
+//   歯の形+数.高さ.幅.先の幅 | 外側の輪.中心 | 模様+数.線.角の丸み.曲がり.ずらし.大きさ | 穴+大きさ | 角の丸み.回転
+//   小数は1000倍の整数(角の丸みの最後の欄だけ10000倍)
+const CODE = {
+  tooth: { trap: "t", round: "r", point: "p", block: "b", ratchet: "c", hook: "h", scallop: "l", sprocket: "k" },
+  web: { solid: "so", spokes: "sp", curve: "cu", s: "ss", taper: "ta", holes: "ho", semi: "se", petals: "pe", star: "st", double: "do" },
+  hole: { none: "x", round: "o", square: "q", hex: "h", star: "s", cross: "c" },
+};
+const UNCODE = Object.fromEntries(Object.entries(CODE).map(([k, m]) => [k, Object.fromEntries(Object.entries(m).map(([a, b]) => [b, a]))]));
+const i3 = (x) => Math.round((x || 0) * 1000);
+function shapeCode(d) {
+  const t = d.tooth;
+  return [`${CODE.tooth[t.kind]}${t.n}.${i3(t.depth)}.${i3(t.frac)}.${i3(t.tip)}`, `${i3(d.rim)}.${i3(d.hub)}`,
+    `${CODE.web[d.web]}${d.count || 0}.${i3(d.width)}.${i3(d.corner)}.${i3(d.curve)}.${i3(d.phase)}.${i3(d.fill)}`,
+    `${CODE.hole[d.hole]}${i3(d.hole_size)}`, `${Math.round((d.soft || 0) * 10000)}.${Math.round(d.rot || 0)}`].join("|");
+}
+function parseShape(code) {
+  const [tp, rh, wp, hp, fp] = code.trim().split("|");
+  const num = (str) => str.split(".").map(Number);
+  const m1 = tp.match(/^([a-z])(\d+)\.(.*)$/), m3 = wp.match(/^([a-z]{2})(\d+)\.(.*)$/), m4 = hp.match(/^([a-z])(-?\d+)$/);
+  if (!m1 || !m3 || !m4) throw new Error("形の記号が読めません");
+  const [dep, fr, tip] = num(m1[3]), [rim, hub] = num(rh), [w, cor, cur, ph, fill] = num(m3[3]), [soft, rot] = num(fp || "0.0");
+  const d = { tooth: { kind: UNCODE.tooth[m1[1]], n: +m1[2], depth: dep / 1000, frac: fr / 1000, tip: tip / 1000 },
+    rim: rim / 1000, hub: hub / 1000, web: UNCODE.web[m3[1]], count: +m3[2], width: w / 1000, corner: cor / 1000, curve: cur / 1000,
+    phase: ph / 1000, fill: fill / 1000, hole: UNCODE.hole[m4[1]], hole_size: +m4[2] / 1000, soft: soft / 10000, rot: rot || 0, stack: null };
+  if (!d.tooth.kind || !d.web || !d.hole) throw new Error("形の記号が読めません");
+  return d;
+}
+function orderLine(it) {
+  return `${it.name} ${it.D}mm 厚さ${it.t || thick(it.D)} ${it.color || "黒"} ×${it.qty}` + (it.kind === "custom" ? ` [${shapeCode(it.design)}]` : "");
+}
+function orderSummary() {
+  const lines = ["GEAR GEN 注文"];
+  for (const it of order) lines.push(orderLine(it));
+  lines.push(`合計 ${order.reduce((s, it) => s + it.qty, 0)}個 ${orderTotal()}(送料別)`);
+  const memo = $("#odMemo").value.trim();
+  if (memo) lines.push("メモ: " + memo.replace(/\n/g, " "));
+  return lines.join("\n");
+}
+function refreshText() { $("#odText").value = order.length ? orderSummary() : ""; }
+// 注文の文から、注文リストに戻す
+function decodeOrder(text) {
+  const items = [];
+  let memo = "";
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const m = line.match(/^(.+?)\s+(\d+(?:\.\d+)?)mm\s+厚さ\s*([\d.]+)\s*(?:(\S+?)\s*)?[×x]\s*(\d+)(?:\s*\[([^\]]+)\])?/);
+    if (m) {
+      const [, name, D, t, col, qty, code] = m;
+      const color = COLORS.includes(col) ? col : (col || "黒");
+      if (code) {
+        const d = parseShape(code);
+        const nozzle = !GC.check(d, +D, "0.4").length ? "0.4" : "0.2";
+        items.push({ kind: "custom", name, D: +D, t: +t, color, qty: +qty, nozzle, design: d, stack: false });
+      } else {
+        const d = CATALOG[name];
+        if (!d) throw new Error(name + " はカタログにありません");
+        items.push({ kind: "cat", id: name, name, D: +D, t: +t, color, qty: +qty, nozzle: judge(d.min_d, +D).nozzle || "0.2", stack: false });
+      }
+      continue;
+    }
+    if (line.startsWith("メモ:")) memo = line.slice(3).trim();
+  }
+  if (!items.length) throw new Error("注文の行が見つかりません");
+  return { items, memo };
+}
+$("#orderRows").addEventListener("change", (e) => { const ci = e.target.dataset.ci; if (ci != null) { order[ci].color = e.target.value; saveOrder(); refreshText(); } });
+$("#orderRows").addEventListener("input", (e) => { const i = e.target.dataset.i; if (i != null) { order[i].qty = Math.max(1, +e.target.value || 1); saveOrder(); const keep = document.activeElement === e.target; renderOrderTotalsOnly(); } });
+function renderOrderTotalsOnly() {
+  const q = order.reduce((s, it) => s + it.qty, 0);
+  $("#orderQty").innerHTML = `${q}個<br>${orderTotal()}`; refreshText();
+  document.querySelectorAll("[data-si]").forEach((el) => (el.textContent = subText(order[el.dataset.si])));
+}
+$("#orderRows").addEventListener("click", (e) => { const i = e.target.dataset.del; if (i != null) { order.splice(+i, 1); saveOrder(); renderOrder(); } });
+$("#odMemo").addEventListener("input", () => { refreshText(); store.set("od", { m: $("#odMemo").value }); });
+(() => { const o = store.get("od", null); if (o) $("#odMemo").value = o.m || ""; })();
+fillColors();
+// 選べるサイズ(5mm刻み)で書く:10・15mm 50円 / 20・25mm 60円 …
+$("#priceTable").textContent = "1個の値段(送料別):" + PRICES.map(([mx, p]) => `${mx - 9}・${mx - 4}mm ${p}円`).join(" / ") + " / 70mm〜 相談";
+$("#odCopy").addEventListener("click", () => {
+  const t = $("#odText").value;
+  if (!order.length || !t) { toast("注文リストが空です"); return; }
+  const fallback = () => { const ta = $("#odText"); ta.focus(); ta.select(); toast("文字を選びました。長押しやCtrl+Cでコピーしてください"); };
+  try { navigator.clipboard.writeText(t).then(() => toast("コピーしました。メッセージに貼ってください"), fallback); } catch (e) { fallback(); }
+});
+$("#odLoad").addEventListener("click", async () => {
+  try {
+    const r = decodeOrder($("#odImport").value);
+    order = r.items.map((it, k) => Object.assign(it, { uid: Date.now() + k })); saveOrder();
+    $("#odMemo").value = r.memo; store.set("od", { m: r.memo });
+    renderOrder(); $("#odImport").value = ""; toast(`${order.length}件を読み込みました`);
+  } catch (e) { toast("読み込めませんでした。注文の文をそのまま貼ってください"); }
+});
+let clearArm = false;
+$("#odClear").addEventListener("click", () => {
+  if (!clearArm) { clearArm = true; $("#odClearAsk").hidden = false; setTimeout(() => { clearArm = false; $("#odClearAsk").hidden = true; }, 3000); return; }
+  order = []; saveOrder(); renderOrder(); clearArm = false; $("#odClearAsk").hidden = true; toast("リストを空にしました");
+});
+
+// ---------- 画面の切り替え ----------
+const VIEWS = ["catalog", "make", "order"];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "catalog";
+  for (const x of VIEWS) $("#view-" + x).hidden = x !== v;
+  for (const a of document.querySelectorAll("nav.tabs a")) a.toggleAttribute("aria-current", a.dataset.view === v), a.dataset.view === v && a.setAttribute("aria-current", "page");
+  if (v === "make") renderMake(true);
+  if (v === "order") renderOrder();
+}
+window.addEventListener("hashchange", route);
+buildCatalog(); renderOrder(); route();
+</script>
+
+</body></html>

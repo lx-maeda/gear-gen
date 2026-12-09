@@ -13,4 +13,7 @@ t = t.replace('/*GEARCORE*/', core).replace('/*CATALOG*/', json.dumps(cat, ensur
 open(os.path.join(src, 'page.html'), 'w').write(t)
 full = '<!doctype html>\n<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' + t.replace('<div class="wrap">', '</head><body>\n<div class="wrap">', 1) + '\n</body></html>\n'
 open(os.path.join(here, 'index.html'), 'w').write(full)
+# Cloudflare Pages はこのフォルダだけを公開する(出力フォルダ = public)
+os.makedirs(os.path.join(here, 'public'), exist_ok=True)
+open(os.path.join(here, 'public', 'index.html'), 'w').write(full)
 print('v%d' % n)
