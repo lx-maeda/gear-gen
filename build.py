@@ -16,4 +16,7 @@ open(os.path.join(here, 'index.html'), 'w').write(full)
 # Cloudflare Pages はこのフォルダだけを公開する(出力フォルダ = public)
 os.makedirs(os.path.join(here, 'public'), exist_ok=True)
 open(os.path.join(here, 'public', 'index.html'), 'w').write(full)
+# 検索に載せない:bot 向けの断り書きと、Cloudflare Pages が全ページに付ける見出し
+open(os.path.join(here, 'public', 'robots.txt'), 'w').write('User-agent: *\nDisallow: /\n')
+open(os.path.join(here, 'public', '_headers'), 'w').write('/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n')
 print('v%d' % n)
